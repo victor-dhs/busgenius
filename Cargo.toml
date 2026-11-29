@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "app/src-tauri"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.85"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+busgenius-core = { path = "crates/core" }
+busgenius-drivers = { path = "crates/drivers" }
+busgenius-engine = { path = "crates/engine" }
+anyhow = "1"
+bitflags = "2"
+clap = { version = "4", features = ["derive"] }
+crossbeam-channel = "0.5"
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+tauri-build = { version = "2", features = [] }
+thiserror = "2"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

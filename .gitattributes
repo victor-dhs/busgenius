@@ -1,0 +1,7 @@
+# Keep LF everywhere (Prettier and .editorconfig require it), including Windows checkouts.
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.ico binary
+*.icns binary

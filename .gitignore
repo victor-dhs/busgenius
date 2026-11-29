@@ -1,0 +1,21 @@
+# Rust
+/target/
+
+# Front
+/app/node_modules/
+/app/dist/
+*.tsbuildinfo
+
+# Tauri
+/app/src-tauri/gen/
+
+# Divers
+.env*
+*.log
+coverage/
+
+# OS / éditeurs
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
