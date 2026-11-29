@@ -15,4 +15,7 @@ pub enum FrameError {
     /// The DLC is not valid for this frame type.
     #[error("DLC {0} is not valid for this frame")]
     InvalidDlc(u8),
+    /// The error state indicator can only be set on a CAN FD frame.
+    #[error("the ESI flag requires a CAN FD frame")]
+    EsiWithoutFd,
 }

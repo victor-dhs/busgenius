@@ -14,7 +14,7 @@ bitflags::bitflags! {
     /// Protocol flags carried by a [`CanFrame`].
     ///
     /// Flags are set by the [`CanFrame`] constructors only, which keeps them consistent
-    /// (`RTR` never with `FD`, `BRS` only with `FD`).
+    /// (`RTR` never with `FD`, `BRS` and `ESI` only with `FD`).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
     pub struct FrameFlags: u8 {
         /// CAN FD frame.
@@ -145,6 +145,19 @@ impl CanFrame {
         self
     }
 
+    /// Returns the frame with its error state indicator set or cleared.
+    ///
+    /// # Errors
+    ///
+    /// [`FrameError::EsiWithoutFd`] if the frame is not a CAN FD frame.
+    pub fn with_esi(mut self, esi: bool) -> Result<Self, FrameError> {
+        if !self.is_fd() {
+            return Err(FrameError::EsiWithoutFd);
+        }
+        self.flags.set(FrameFlags::ESI, esi);
+        Ok(self)
+    }
+
     /// Timestamp in microseconds since the session start.
     #[must_use]
     pub fn timestamp_us(&self) -> u64 {
@@ -208,6 +221,12 @@ impl CanFrame {
     #[must_use]
     pub fn is_fd(&self) -> bool {
         self.flags.contains(FrameFlags::FD)
+    }
+
+    /// `true` when the error state indicator is set.
+    #[must_use]
+    pub fn is_esi(&self) -> bool {
+        self.flags.contains(FrameFlags::ESI)
     }
 
     /// `true` for a remote frame.

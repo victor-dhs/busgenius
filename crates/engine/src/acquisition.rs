@@ -1,17 +1,57 @@
-//! Dedicated acquisition thread reading an interface and keeping counters.
-//!
-//! Minimal version for milestone M0: no ring buffer nor fan-out yet (milestone M1).
+//! Dedicated acquisition thread: reads an interface, groups frames into batches, fans
+//! them out to subscribers and keeps a recent history (spec §5.1).
 
 use std::io;
-use std::sync::Arc;
+use std::mem;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use busgenius_core::{CanFrame, TimestampSource};
 use busgenius_drivers::{CanInterface, DriverError};
 
+use crate::batch::Batch;
+use crate::history::{self, History};
+use crate::tap::{Delivery, Tap};
+
 const RECV_TIMEOUT: Duration = Duration::from_millis(10);
+/// Shortest timeout handed to the driver: a zero timeout means a non-blocking poll.
+const MIN_RECV_TIMEOUT: Duration = Duration::from_millis(1);
 const RATE_WINDOW: Duration = Duration::from_secs(1);
+/// Longest wait for a subscriber to accept the final batch at stop.
+const FINAL_SEND_TIMEOUT: Duration = Duration::from_secs(1);
+
+/// Settings of an [`Acquisition`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AcquisitionConfig {
+    /// Channel number applied to every received frame.
+    pub channel: u8,
+    /// A batch is emitted as soon as it holds this many frames (at least 1).
+    pub batch_max_frames: usize,
+    /// A non-empty batch is emitted once its first frame is this old.
+    pub batch_max_age: Duration,
+    /// Frames kept for [`Acquisition::recent`].
+    pub history_frames: usize,
+    /// Quality of the interface's time base, carried to the recording.
+    pub timestamp_source: TimestampSource,
+    /// Added to every driver timestamp to express it relative to the session t0,
+    /// saturating to `[0, u64::MAX]`.
+    pub time_offset_us: i64,
+}
+
+impl Default for AcquisitionConfig {
+    fn default() -> Self {
+        Self {
+            channel: 0,
+            batch_max_frames: 256,
+            batch_max_age: Duration::from_millis(10),
+            history_frames: 100_000,
+            timestamp_source: TimestampSource::Hardware,
+            time_offset_us: 0,
+        }
+    }
+}
 
 /// Snapshot of the acquisition counters.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -22,6 +62,8 @@ pub struct AcquisitionStats {
     pub frames_per_sec: f64,
     /// Receive errors since the start.
     pub errors: u64,
+    /// Batches emitted since the start.
+    pub batches: u64,
 }
 
 #[derive(Default)]
@@ -29,55 +71,131 @@ struct Counters {
     stop: AtomicBool,
     frames_rx: AtomicU64,
     errors: AtomicU64,
+    batches: AtomicU64,
     /// `f64` stored as its bit pattern.
     frames_per_sec_bits: AtomicU64,
 }
 
-/// Reads an open [`CanInterface`] on a dedicated thread.
+/// Subscribers of a running acquisition. Once `closed`, new taps are not kept, so the
+/// acquisition never holds a sender beyond the life of its thread.
+#[derive(Default)]
+struct Subscribers {
+    closed: bool,
+    taps: Vec<Tap>,
+}
+
+/// State shared between the [`Acquisition`] handle and its thread.
+struct Shared {
+    counters: Counters,
+    subscribers: Mutex<Subscribers>,
+    history: Mutex<History>,
+}
+
+impl Shared {
+    fn subscribers(&self) -> MutexGuard<'_, Subscribers> {
+        self.subscribers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn history(&self) -> MutexGuard<'_, History> {
+        self.history.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Reads an open [`CanInterface`] on a dedicated thread and distributes its frames in
+/// [`Batch`]es to every subscribed [`Tap`].
 ///
-/// The thread stops, and closes the interface, on [`Acquisition::stop`] or on drop.
+/// The thread stops, emits a final batch and closes the interface on
+/// [`Acquisition::stop`] or on drop.
 pub struct Acquisition {
-    counters: Arc<Counters>,
+    config: AcquisitionConfig,
+    shared: Arc<Shared>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl Acquisition {
-    /// Starts reading `interface`, which must already be open.
+    /// Starts reading `interface`, which must already be open, with the default
+    /// [`AcquisitionConfig`].
     ///
     /// # Errors
     ///
     /// Returns an error if the operating system cannot create the thread.
     pub fn spawn(interface: Box<dyn CanInterface>) -> io::Result<Self> {
-        let counters = Arc::new(Counters::default());
-        let thread_counters = Arc::clone(&counters);
+        Self::spawn_with(interface, AcquisitionConfig::default())
+    }
+
+    /// Starts reading `interface`, which must already be open, with `config`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the operating system cannot create the thread.
+    pub fn spawn_with(
+        interface: Box<dyn CanInterface>,
+        config: AcquisitionConfig,
+    ) -> io::Result<Self> {
+        let shared = Arc::new(Shared {
+            counters: Counters::default(),
+            subscribers: Mutex::new(Subscribers::default()),
+            history: Mutex::new(History::new(config.history_frames)),
+        });
+        let thread_shared = Arc::clone(&shared);
         let thread = thread::Builder::new()
             .name("acq".into())
-            .spawn(move || run(interface, &thread_counters))?;
+            .spawn(move || run(interface, config, &thread_shared))?;
         Ok(Self {
-            counters,
+            config,
+            shared,
             thread: Some(thread),
         })
+    }
+
+    /// Settings this acquisition was started with.
+    #[must_use]
+    pub fn config(&self) -> &AcquisitionConfig {
+        &self.config
+    }
+
+    /// Sends every batch emitted from now on to `tap`.
+    ///
+    /// A tap may be subscribed to several acquisitions. Subscribing to an acquisition
+    /// whose thread has ended has no effect.
+    pub fn subscribe(&self, tap: &Tap) {
+        let mut subscribers = self.shared.subscribers();
+        if !subscribers.closed {
+            subscribers.taps.push(tap.clone());
+        }
+    }
+
+    /// The last `max_frames` frames emitted (at most), in reception order.
+    #[must_use]
+    pub fn recent(&self, max_frames: usize) -> Vec<CanFrame> {
+        let batches = self.shared.history().newest_batches(max_frames);
+        history::last_frames(&batches, max_frames)
     }
 
     /// Current counters.
     #[must_use]
     pub fn stats(&self) -> AcquisitionStats {
+        let counters = &self.shared.counters;
         AcquisitionStats {
-            frames_rx: self.counters.frames_rx.load(Ordering::Relaxed),
-            frames_per_sec: f64::from_bits(
-                self.counters.frames_per_sec_bits.load(Ordering::Relaxed),
-            ),
-            errors: self.counters.errors.load(Ordering::Relaxed),
+            frames_rx: counters.frames_rx.load(Ordering::Relaxed),
+            frames_per_sec: f64::from_bits(counters.frames_per_sec_bits.load(Ordering::Relaxed)),
+            errors: counters.errors.load(Ordering::Relaxed),
+            batches: counters.batches.load(Ordering::Relaxed),
         }
     }
 
     /// Stops the thread and waits for it to finish.
+    ///
+    /// May take up to one second per subscriber whose queue stays full, while the final
+    /// batch is delivered.
     pub fn stop(mut self) {
         self.shutdown();
     }
 
     fn shutdown(&mut self) {
-        self.counters.stop.store(true, Ordering::Relaxed);
+        self.shared.counters.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -90,15 +208,131 @@ impl Drop for Acquisition {
     }
 }
 
-fn run(mut interface: Box<dyn CanInterface>, counters: &Counters) {
+/// Batch being filled by the acquisition thread, with its emission bookkeeping.
+struct Batcher<'a> {
+    config: AcquisitionConfig,
+    shared: &'a Shared,
+    frames: Vec<CanFrame>,
+    started: Instant,
+    seq: u64,
+    frames_emitted: u64,
+}
+
+impl<'a> Batcher<'a> {
+    fn new(config: AcquisitionConfig, shared: &'a Shared) -> Self {
+        Self {
+            config,
+            shared,
+            frames: Vec::with_capacity(config.batch_max_frames.max(1)),
+            started: Instant::now(),
+            seq: 0,
+            frames_emitted: 0,
+        }
+    }
+
+    /// Timeout for the next `recv`, so that a pending batch leaves on time.
+    fn recv_timeout(&self) -> Duration {
+        if self.frames.is_empty() {
+            RECV_TIMEOUT
+        } else {
+            clamp_recv_timeout(
+                self.config
+                    .batch_max_age
+                    .saturating_sub(self.started.elapsed()),
+            )
+        }
+    }
+
+    fn push(&mut self, frame: CanFrame) {
+        if self.frames.is_empty() {
+            self.started = Instant::now();
+        }
+        let timestamp_us = offset_timestamp(frame.timestamp_us(), self.config.time_offset_us);
+        self.frames.push(
+            frame
+                .with_channel(self.config.channel)
+                .with_timestamp_us(timestamp_us),
+        );
+        if self.frames.len() >= self.config.batch_max_frames.max(1) {
+            self.emit();
+        }
+    }
+
+    /// Emits the pending batch if it is old enough.
+    fn emit_if_aged(&mut self) {
+        if !self.frames.is_empty() && self.started.elapsed() >= self.config.batch_max_age {
+            self.emit();
+        }
+    }
+
+    /// Emits the pending batch to every subscriber without blocking.
+    fn emit(&mut self) {
+        let batch = self.take_batch();
+        self.shared
+            .subscribers()
+            .taps
+            .retain(|tap| tap.offer(&batch) == Delivery::Alive);
+        self.shared.history().push(&batch);
+    }
+
+    /// Emits the last batch, even empty, with a bounded blocking send, then drops every
+    /// subscriber so their receivers can see the disconnection.
+    fn finish(mut self) {
+        let batch = self.take_batch();
+        let taps = {
+            let mut subscribers = self.shared.subscribers();
+            subscribers.closed = true;
+            mem::take(&mut subscribers.taps)
+        };
+        self.shared.history().push(&batch);
+        for tap in taps {
+            tap.offer_blocking(&batch, FINAL_SEND_TIMEOUT);
+        }
+    }
+
+    fn take_batch(&mut self) -> Batch {
+        let frames: Arc<[CanFrame]> = Arc::from(self.frames.as_slice());
+        self.frames.clear();
+        let batch = Batch {
+            seq: self.seq,
+            channel: self.config.channel,
+            first_frame_index: self.frames_emitted,
+            frames,
+        };
+        self.seq += 1;
+        self.frames_emitted += batch.frames.len() as u64;
+        self.shared.counters.batches.fetch_add(1, Ordering::Relaxed);
+        batch
+    }
+}
+
+/// Limits the time left before a batch is due to `[MIN_RECV_TIMEOUT, RECV_TIMEOUT]`, so a
+/// driver is never asked for a zero timeout (a non-blocking poll that would spin).
+fn clamp_recv_timeout(remaining: Duration) -> Duration {
+    remaining.clamp(MIN_RECV_TIMEOUT, RECV_TIMEOUT)
+}
+
+/// Applies `offset_us` to a driver timestamp, saturating to `[0, u64::MAX]`.
+fn offset_timestamp(timestamp_us: u64, offset_us: i64) -> u64 {
+    if offset_us >= 0 {
+        timestamp_us.saturating_add(offset_us.unsigned_abs())
+    } else {
+        timestamp_us.saturating_sub(offset_us.unsigned_abs())
+    }
+}
+
+fn run(mut interface: Box<dyn CanInterface>, config: AcquisitionConfig, shared: &Shared) {
+    let counters = &shared.counters;
+    let mut batcher = Batcher::new(config, shared);
     let mut window_start = Instant::now();
     let mut window_frames: u32 = 0;
 
     while !counters.stop.load(Ordering::Relaxed) {
-        match interface.recv(RECV_TIMEOUT) {
-            Ok(Some(_frame)) => {
+        match interface.recv(batcher.recv_timeout()) {
+            Ok(Some(frame)) => {
                 counters.frames_rx.fetch_add(1, Ordering::Relaxed);
                 window_frames = window_frames.saturating_add(1);
+                batcher.push(frame);
             }
             Ok(None) => {}
             Err(DriverError::Disconnected | DriverError::NotOpen) => break,
@@ -108,6 +342,7 @@ fn run(mut interface: Box<dyn CanInterface>, counters: &Counters) {
                 thread::sleep(RECV_TIMEOUT);
             }
         }
+        batcher.emit_if_aged();
 
         let elapsed = window_start.elapsed();
         if elapsed >= RATE_WINDOW {
@@ -124,4 +359,37 @@ fn run(mut interface: Box<dyn CanInterface>, counters: &Counters) {
         .frames_per_sec_bits
         .store(0.0_f64.to_bits(), Ordering::Relaxed);
     let _ = interface.close();
+    batcher.finish();
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::{clamp_recv_timeout, offset_timestamp};
+
+    #[test]
+    fn recv_timeout_is_clamped_between_one_and_ten_milliseconds() {
+        assert_eq!(clamp_recv_timeout(Duration::ZERO), Duration::from_millis(1));
+        assert_eq!(
+            clamp_recv_timeout(Duration::from_micros(300)),
+            Duration::from_millis(1)
+        );
+        assert_eq!(
+            clamp_recv_timeout(Duration::from_millis(4)),
+            Duration::from_millis(4)
+        );
+        assert_eq!(
+            clamp_recv_timeout(Duration::from_secs(3600)),
+            Duration::from_millis(10)
+        );
+    }
+
+    #[test]
+    fn offset_saturates_at_both_ends() {
+        assert_eq!(offset_timestamp(5_000, -1_000), 4_000);
+        assert_eq!(offset_timestamp(5_000, 1_000), 6_000);
+        assert_eq!(offset_timestamp(5_000, i64::MIN), 0);
+        assert_eq!(offset_timestamp(u64::MAX - 1, i64::MAX), u64::MAX);
+    }
 }

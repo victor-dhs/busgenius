@@ -33,9 +33,18 @@ impl VirtualBus {
     /// Creates an empty bus. Timestamps count from this instant.
     #[must_use]
     pub fn new() -> Self {
+        Self::with_epoch(Instant::now())
+    }
+
+    /// Creates an empty bus whose timestamps count from `epoch`.
+    ///
+    /// Buses built with the same epoch share one time base, so several virtual channels
+    /// can be stamped against a single session t0.
+    #[must_use]
+    pub fn with_epoch(epoch: Instant) -> Self {
         Self {
             inner: Arc::new(BusInner {
-                epoch: Instant::now(),
+                epoch,
                 next_node: AtomicU64::new(0),
                 nodes: Mutex::new(Vec::new()),
             }),

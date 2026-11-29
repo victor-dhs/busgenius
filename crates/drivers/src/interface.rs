@@ -30,6 +30,13 @@ pub trait CanInterface: Send {
 
     /// Waits up to `timeout` for the next frame. Returns `Ok(None)` on timeout.
     ///
+    /// A zero `timeout` is a non-blocking poll: it returns a frame if one is already
+    /// available and `Ok(None)` otherwise. Drivers must never treat zero as "wait forever".
+    ///
+    /// The frame timestamp is in microseconds, monotonic, and counted from the driver's own
+    /// origin; hardware counter wrap-arounds are already unwrapped. Converting it to the
+    /// session t0 is the acquisition's job (spec §5.1, "Base de temps").
+    ///
     /// # Errors
     ///
     /// [`DriverError::NotOpen`], [`DriverError::Disconnected`] or a driver-specific error.

@@ -1,6 +1,6 @@
 //! Tests for the virtual bus driver.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use busgenius_core::{CanFrame, CanId, Direction};
 use busgenius_drivers::{
@@ -263,4 +263,35 @@ fn echo_matches_the_delivered_frame() {
     let echoed = a.recv(TIMEOUT).unwrap().unwrap();
     let delivered = b.recv(TIMEOUT).unwrap().unwrap();
     assert_eq!(echoed.with_direction(Direction::Rx), delivered);
+}
+
+#[test]
+fn buses_sharing_an_epoch_share_their_time_base() {
+    // Back-date the epoch by 10 s, or by whatever the platform allows (uptime may be short).
+    let now = Instant::now();
+    let (epoch, offset) = [10, 1]
+        .into_iter()
+        .find_map(|secs| {
+            now.checked_sub(Duration::from_secs(secs))
+                .map(|epoch| (epoch, secs))
+        })
+        .unwrap_or((now, 0));
+    let (bus_a, bus_b) = (VirtualBus::with_epoch(epoch), VirtualBus::with_epoch(epoch));
+    let (mut tx_a, mut rx_a) = (
+        open_node(&bus_a, ChannelConfig::default()),
+        open_node(&bus_a, ChannelConfig::default()),
+    );
+    let (mut tx_b, mut rx_b) = (
+        open_node(&bus_b, ChannelConfig::default()),
+        open_node(&bus_b, ChannelConfig::default()),
+    );
+
+    tx_a.send(&frame(12)).unwrap();
+    tx_b.send(&frame(13)).unwrap();
+
+    let ts_a = rx_a.recv(TIMEOUT).unwrap().unwrap().timestamp_us();
+    let ts_b = rx_b.recv(TIMEOUT).unwrap().unwrap().timestamp_us();
+    assert!(ts_a >= offset * 1_000_000, "{ts_a}");
+    assert!(ts_b >= offset * 1_000_000, "{ts_b}");
+    assert!(ts_a.abs_diff(ts_b) < 1_000_000, "{ts_a} vs {ts_b}");
 }

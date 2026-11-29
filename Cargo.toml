@@ -13,13 +13,17 @@ publish = false
 busgenius-core = { path = "crates/core" }
 busgenius-drivers = { path = "crates/drivers" }
 busgenius-engine = { path = "crates/engine" }
+busgenius-logio = { path = "crates/logio" }
 anyhow = "1"
 bitflags = "2"
 clap = { version = "4", features = ["derive"] }
+crc32fast = "1.5"
+ctrlc = "3"
 crossbeam-channel = "0.5"
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 tauri-build = { version = "2", features = [] }
+tempfile = "3"
 thiserror = "2"
 
 [workspace.lints.rust]

@@ -1,6 +1,6 @@
 [package]
 name = "busgenius-logio"
-description = "Native log format, ASC/BLF/TRC import and ASC/CSV export (not implemented yet)."
+description = "Native .bglog log format (writer, reader, recovery); ASC/BLF/TRC import and ASC/CSV export are planned."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,11 @@ publish.workspace = true
 
 [dependencies]
 busgenius-core.workspace = true
+crc32fast.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

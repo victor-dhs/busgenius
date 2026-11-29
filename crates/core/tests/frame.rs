@@ -137,3 +137,24 @@ fn builders_set_metadata() {
     assert_eq!(frame.direction(), Direction::Tx);
     assert_eq!(frame.data(), &[7]);
 }
+
+#[test]
+fn esi_can_be_set_on_an_fd_frame() {
+    let frame = CanFrame::fd(sid(0x10), &[0; 12], true)
+        .unwrap()
+        .with_esi(true)
+        .unwrap();
+    assert!(frame.is_esi());
+    assert!(
+        frame
+            .flags()
+            .contains(FrameFlags::ESI | FrameFlags::BRS | FrameFlags::FD)
+    );
+    assert!(!frame.with_esi(false).unwrap().is_esi());
+}
+
+#[test]
+fn esi_is_rejected_on_a_classic_frame() {
+    let frame = CanFrame::classic(sid(0x10), &[1]).unwrap();
+    assert_eq!(frame.with_esi(true), Err(FrameError::EsiWithoutFd));
+}

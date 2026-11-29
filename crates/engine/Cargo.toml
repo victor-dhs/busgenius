@@ -1,6 +1,6 @@
 [package]
 name = "busgenius-engine"
-description = "Acquisition engine: reader threads, counters, demo generator."
+description = "Acquisition engine: batched reader threads, fan-out, history, tap, recorder, demo generator."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,6 +10,11 @@ publish.workspace = true
 [dependencies]
 busgenius-core.workspace = true
 busgenius-drivers.workspace = true
+busgenius-logio.workspace = true
+crossbeam-channel.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

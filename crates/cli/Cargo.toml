@@ -9,9 +9,15 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+busgenius-core.workspace = true
 busgenius-drivers.workspace = true
 busgenius-engine.workspace = true
+busgenius-logio.workspace = true
 clap.workspace = true
+ctrlc.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

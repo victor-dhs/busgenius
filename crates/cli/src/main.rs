@@ -1,5 +1,9 @@
 //! Busgenius command line tool.
 
+mod info;
+mod record;
+
+use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -26,11 +30,17 @@ enum Command {
         #[arg(long, default_value_t = 1_000, value_parser = clap::value_parser!(u32).range(1..=1_000_000))]
         rate: u32,
     },
+    /// Record frames to a `.bglog` file (virtual bus source for now).
+    Record(record::RecordArgs),
+    /// Summarize a `.bglog` file.
+    Info(info::InfoArgs),
 }
 
-fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<ExitCode> {
     match Cli::parse().command {
-        Command::Demo { seconds, rate } => demo(seconds, rate),
+        Command::Demo { seconds, rate } => demo(seconds, rate).map(|()| ExitCode::SUCCESS),
+        Command::Record(args) => record::run(args),
+        Command::Info(args) => info::run(args),
     }
 }
 

@@ -5,4 +5,4 @@ Chaque décision détaillée fait l'objet d'un fichier `NNNN-titre-court.md` con
 
 | ADR | Titre | Statut |
 |---|---|---|
-| — | (aucun ADR détaillé pour l'instant) | — |
+| [0001](0001-format-natif.md) | Format de log natif `.bglog` v1 | Accepté |

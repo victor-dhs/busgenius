@@ -17,7 +17,7 @@ crates/core      CAN frame model
 crates/drivers   CanInterface trait + drivers (virtual bus)
 crates/engine    acquisition engine
 crates/dbc       DBC decoding (planned)
-crates/logio     log formats (planned)
+crates/logio     native .bglog log format (ASC/BLF/TRC import, ASC/CSV export planned)
 crates/cli       `busgenius` command line tool
 app/             React UI (Vite)
 app/src-tauri    Tauri adapter
@@ -40,6 +40,13 @@ cargo test --workspace
 
 # CLI demo on the virtual bus
 cargo run -p busgenius -- demo --seconds 5
+
+# Record 5 s of the virtual bus to a native log, then inspect it
+cargo run -p busgenius --release -- record -o target/demo.bglog --duration 5
+cargo run -p busgenius --release -- info target/demo.bglog
+
+# Manual 1 h load test of the acquisition + recording chain (not run in CI)
+BUSGENIUS_LOAD_SECS=3600 cargo test -p busgenius-engine --release --test load
 
 # Desktop app
 cd app
