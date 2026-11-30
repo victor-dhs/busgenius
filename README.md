@@ -74,6 +74,15 @@ PEAK PCAN adapters (PCAN-USB, PCAN-USB Pro FD) are supported on Windows through 
    busgenius info capture.bglog
    ```
 
+4. Print the frames in candump log format (timestamps relative to the start of the recording), or convert the recording to a `.log` file readable by can-utils, python-can or SavvyCAN:
+
+   ```sh
+   busgenius dump capture.bglog
+   busgenius dump capture.bglog -o capture.log
+   ```
+
+   Use `-o` rather than `> capture.log` in Windows PowerShell 5.1: its `>` redirection writes UTF-16, which other tools cannot read. Lost frames and damaged files are reported on stderr, so the `.log` file only contains frames.
+
 Bench procedures and validation results: [docs/bench/pcan.md](docs/bench/pcan.md) (in French).
 
 ## License

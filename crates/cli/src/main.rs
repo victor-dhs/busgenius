@@ -1,6 +1,7 @@
 //! Busgenius command line tool.
 
 mod check_sequence;
+mod dump;
 mod info;
 mod list;
 mod record;
@@ -40,6 +41,10 @@ enum Command {
     List,
     /// Verify that the counter payloads of a `.bglog` file are strictly consecutive.
     CheckSequence(check_sequence::CheckSequenceArgs),
+    /// Print the frames of a `.bglog` file in candump log format (relative timestamps).
+    ///
+    /// Frames appear in file order; channels may interleave slightly out of time order.
+    Dump(dump::DumpArgs),
 }
 
 fn main() -> anyhow::Result<ExitCode> {
@@ -49,6 +54,7 @@ fn main() -> anyhow::Result<ExitCode> {
         Command::Info(args) => info::run(args),
         Command::List => list::run(),
         Command::CheckSequence(args) => check_sequence::run(args),
+        Command::Dump(args) => dump::run(args),
     }
 }
 
