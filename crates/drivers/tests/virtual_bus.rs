@@ -295,3 +295,23 @@ fn buses_sharing_an_epoch_share_their_time_base() {
     assert!(ts_b >= offset * 1_000_000, "{ts_b}");
     assert!(ts_a.abs_diff(ts_b) < 1_000_000, "{ts_a} vs {ts_b}");
 }
+
+#[test]
+fn new_driver_errors_have_readable_messages() {
+    assert_eq!(
+        DriverError::Unavailable("PCANBasic.dll not found: install the PEAK drivers").to_string(),
+        "PCANBasic.dll not found: install the PEAK drivers"
+    );
+    assert_eq!(
+        DriverError::Pcan {
+            code: 0x1400,
+            text: "hardware handle is invalid".into()
+        }
+        .to_string(),
+        "PCAN error 0x1400: hardware handle is invalid"
+    );
+    assert_eq!(
+        DriverError::InvalidChannel("pcan:usb0".into()).to_string(),
+        "invalid channel name: pcan:usb0"
+    );
+}

@@ -9,7 +9,7 @@
 
 [ADR-006](../../PERIMETRE_MVP.md#3-décisions-darchitecture-structurantes) impose un format natif simple : fichier binaire append-only, découpé en blocs, avec un index temps → offset ; l'interopérabilité passe par l'import/export, pas par le format natif. L'exigence F-LOG-01 demande un enregistrement sans trame perdue pendant 1 h à 2 × 1 Mbit/s à 100 % de charge. Les horodatages suivent [ADR-009](../../PERIMETRE_MVP.md#3-décisions-darchitecture-structurantes) : µs relatives à un t0 de session commun, avec la qualité de la base de temps de chaque canal.
 
-Le format est la première chose figée du projet : il doit survivre à un arrêt brutal (crash, coupure de courant), permettre un aller-retour exact de toute `CanFrame` valide et rester lisible par un outil tiers à partir de cette seule description. La spécification de travail est `docs/superpowers/specs/2026-11-29-m1-acquisition-enregistrement-design.md` §5.4 ; cet ADR décrit le format **tel qu'implémenté** dans `crates/logio`.
+Le format est la première chose figée du projet : il doit survivre à un arrêt brutal (crash, coupure de courant), permettre un aller-retour exact de toute `CanFrame` valide et rester lisible par un outil tiers à partir de cette seule description. Cet ADR décrit le format **tel qu'implémenté** dans `crates/logio`.
 
 ## Décision
 

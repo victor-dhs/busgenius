@@ -19,3 +19,5 @@ coverage/
 Thumbs.db
 .idea/
 *.swp
+
+docs/superpowers/

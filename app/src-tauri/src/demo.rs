@@ -61,7 +61,7 @@ impl DemoState {
 
     fn stop_generator(&mut self) {
         if let Some(generator) = self.generator.take() {
-            generator.stop();
+            let _ = generator.stop();
         }
     }
 

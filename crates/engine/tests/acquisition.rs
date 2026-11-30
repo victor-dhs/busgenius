@@ -1,11 +1,15 @@
 //! Tests for the acquisition thread.
 
+use std::collections::VecDeque;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use busgenius_core::{CanFrame, CanId};
-use busgenius_drivers::{CanInterface, ChannelConfig, VirtualBus, VirtualInterface};
-use busgenius_engine::{Acquisition, Generator};
+use busgenius_drivers::{
+    BusState, BusStatus, CanInterface, Capabilities, ChannelConfig, DriverError, VirtualBus,
+    VirtualInterface,
+};
+use busgenius_engine::{Acquisition, AcquisitionConfig, Generator, TimeOffset};
 
 fn open_node(bus: &VirtualBus) -> VirtualInterface {
     let mut node = bus.connect();
@@ -69,4 +73,195 @@ fn stop_returns_quickly() {
     acquisition.stop();
 
     assert!(started.elapsed() < Duration::from_millis(500));
+}
+
+type Scripted = Result<Option<CanFrame>, DriverError>;
+
+/// Interface that replays a script, then reports timeouts.
+struct ScriptedInterface {
+    script: VecDeque<Scripted>,
+}
+
+impl CanInterface for ScriptedInterface {
+    fn capabilities(&self) -> Capabilities {
+        Capabilities::default()
+    }
+
+    fn open(&mut self, _config: &ChannelConfig) -> Result<(), DriverError> {
+        Ok(())
+    }
+
+    fn close(&mut self) -> Result<(), DriverError> {
+        Ok(())
+    }
+
+    fn recv(&mut self, _timeout: Duration) -> Result<Option<CanFrame>, DriverError> {
+        match self.script.pop_front() {
+            Some(item) => item,
+            None => {
+                thread::sleep(Duration::from_millis(1));
+                Ok(None)
+            }
+        }
+    }
+
+    fn send(&mut self, _frame: &CanFrame) -> Result<(), DriverError> {
+        Ok(())
+    }
+
+    fn status(&self) -> Result<BusStatus, DriverError> {
+        Ok(BusStatus {
+            state: BusState::ErrorActive,
+            tec: None,
+            rec: None,
+        })
+    }
+}
+
+fn spawn_scripted(
+    script: impl IntoIterator<Item = Scripted>,
+    config: AcquisitionConfig,
+) -> Acquisition {
+    let interface = ScriptedInterface {
+        script: script.into_iter().collect(),
+    };
+    Acquisition::spawn_with(Box::new(interface), config).unwrap()
+}
+
+fn frame_at(timestamp_us: u64) -> CanFrame {
+    CanFrame::classic(CanId::standard(0x100).unwrap(), &[1])
+        .unwrap()
+        .with_timestamp_us(timestamp_us)
+}
+
+/// Waits (at most 2 s) until `count` frames are in the recent history and returns them.
+fn wait_recent(acquisition: &Acquisition, count: usize) -> Vec<CanFrame> {
+    let mut got = Vec::new();
+    assert!(
+        wait_for(Duration::from_secs(2), || {
+            got = acquisition.recent(count);
+            got.len() >= count
+        }),
+        "{:?}",
+        acquisition.stats()
+    );
+    got
+}
+
+#[test]
+fn first_frame_offset_maps_hardware_time_to_session_time() {
+    let epoch = Instant::now();
+    // Hardware clock with an arbitrary origin: 5 000 s, then +1 ms and +2 ms.
+    let frames = [5_000_000_000u64, 5_000_001_000, 5_000_002_000].map(|t| Ok(Some(frame_at(t))));
+    let acq = spawn_scripted(
+        frames,
+        AcquisitionConfig {
+            time_offset: TimeOffset::FromFirstFrame { epoch },
+            ..AcquisitionConfig::default()
+        },
+    );
+    let got = wait_recent(&acq, 3);
+    let first = got[0].timestamp_us();
+    assert!(first <= epoch.elapsed().as_micros() as u64, "{first}");
+    assert_eq!(got[1].timestamp_us() - first, 1_000);
+    assert_eq!(got[2].timestamp_us() - first, 2_000);
+}
+
+#[test]
+fn overruns_are_counted_separately_without_pausing() {
+    let script = [
+        Err(DriverError::Overrun),
+        Err(DriverError::Overrun),
+        Ok(Some(frame_at(1))),
+        Err(DriverError::TxFull),
+    ];
+    let acq = spawn_scripted(script, AcquisitionConfig::default());
+    assert!(
+        wait_for(Duration::from_secs(2), || {
+            let stats = acq.stats();
+            stats.frames_rx == 1 && stats.errors == 1
+        }),
+        "{:?}",
+        acq.stats()
+    );
+    let stats = acq.stats();
+    assert_eq!(stats.driver_overruns, 2);
+    assert_eq!(stats.errors, 1);
+}
+
+#[test]
+fn default_time_offset_is_fixed_zero() {
+    assert_eq!(
+        AcquisitionConfig::default().time_offset,
+        TimeOffset::Fixed(0)
+    );
+}
+
+#[test]
+fn a_disconnected_interface_ends_the_acquisition() {
+    let acq = spawn_scripted(
+        [Ok(Some(frame_at(1))), Err(DriverError::Disconnected)],
+        AcquisitionConfig::default(),
+    );
+    assert!(
+        wait_for(Duration::from_secs(2), || acq.is_finished()),
+        "{:?}",
+        acq.stats()
+    );
+    assert_eq!(acq.stop().frames_rx, 1);
+}
+
+#[test]
+fn a_running_acquisition_is_not_finished() {
+    let acq = spawn_scripted([], AcquisitionConfig::default());
+    thread::sleep(Duration::from_millis(50));
+    assert!(!acq.is_finished());
+    acq.stop();
+}
+
+/// Interface that returns a frame on every call, forever.
+struct Endless;
+
+impl CanInterface for Endless {
+    fn capabilities(&self) -> Capabilities {
+        Capabilities::default()
+    }
+    fn open(&mut self, _config: &ChannelConfig) -> Result<(), DriverError> {
+        Ok(())
+    }
+    fn close(&mut self) -> Result<(), DriverError> {
+        Ok(())
+    }
+    fn recv(&mut self, _timeout: Duration) -> Result<Option<CanFrame>, DriverError> {
+        Ok(Some(frame_at(1)))
+    }
+    fn send(&mut self, _frame: &CanFrame) -> Result<(), DriverError> {
+        Ok(())
+    }
+    fn status(&self) -> Result<BusStatus, DriverError> {
+        Ok(BusStatus {
+            state: BusState::ErrorActive,
+            tec: None,
+            rec: None,
+        })
+    }
+}
+
+#[test]
+fn stop_returns_the_final_counters() {
+    let acq = Acquisition::spawn(Box::new(Endless)).unwrap();
+    let (tap, batches) = busgenius_engine::Tap::bounded(1_000_000);
+    acq.subscribe(&tap);
+    drop(tap);
+    thread::sleep(Duration::from_millis(50));
+
+    let stats = acq.stop();
+
+    // The final batch ends exactly at the last frame counted.
+    let last = batches.iter().last().expect("a final batch");
+    assert!(stats.frames_rx > 0);
+    assert_eq!(
+        stats.frames_rx,
+        last.first_frame_index + last.frames.len() as u64
+    );
 }

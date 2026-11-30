@@ -56,6 +56,26 @@ pnpm tauri dev
 
 Front-end checks (in `app/`): `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`.
 
+## Hardware
+
+PEAK PCAN adapters (PCAN-USB, PCAN-USB Pro FD) are supported on Windows through the PCAN-Basic API, for **classic CAN only** for now: CAN FD (including on the Pro FD) comes later.
+
+1. Install the PEAK drivers (https://www.peak-system.com): they provide `PCANBasic.dll`, loaded from the system directories (not from `PATH`). Without it, only the virtual bus is available and PCAN channels fail with `PCANBasic.dll not found: install the PEAK drivers`.
+2. List the attached channels:
+
+   ```sh
+   busgenius list
+   ```
+
+3. Record from a channel (classic CAN; bit rates 125k, 250k, 500k, 1M):
+
+   ```sh
+   busgenius record -o capture.bglog --interface pcan:usb1 --bitrate 250000 --duration 60
+   busgenius info capture.bglog
+   ```
+
+Bench procedures and validation results: [docs/bench/pcan.md](docs/bench/pcan.md) (in French).
+
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).

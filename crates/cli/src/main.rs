@@ -1,6 +1,8 @@
 //! Busgenius command line tool.
 
+mod check_sequence;
 mod info;
+mod list;
 mod record;
 
 use std::process::ExitCode;
@@ -30,10 +32,14 @@ enum Command {
         #[arg(long, default_value_t = 1_000, value_parser = clap::value_parser!(u32).range(1..=1_000_000))]
         rate: u32,
     },
-    /// Record frames to a `.bglog` file (virtual bus source for now).
+    /// Record frames to a `.bglog` file from virtual buses or PCAN channels (`--interface`).
     Record(record::RecordArgs),
     /// Summarize a `.bglog` file.
     Info(info::InfoArgs),
+    /// List the virtual bus and the attached PCAN channels.
+    List,
+    /// Verify that the counter payloads of a `.bglog` file are strictly consecutive.
+    CheckSequence(check_sequence::CheckSequenceArgs),
 }
 
 fn main() -> anyhow::Result<ExitCode> {
@@ -41,6 +47,8 @@ fn main() -> anyhow::Result<ExitCode> {
         Command::Demo { seconds, rate } => demo(seconds, rate).map(|()| ExitCode::SUCCESS),
         Command::Record(args) => record::run(args),
         Command::Info(args) => info::run(args),
+        Command::List => list::run(),
+        Command::CheckSequence(args) => check_sequence::run(args),
     }
 }
 
@@ -70,7 +78,7 @@ fn demo(seconds: u64, rate: u32) -> anyhow::Result<()> {
         );
     }
 
-    let sent = generator.stop();
+    let sent = generator.stop().sent;
     let deadline = Instant::now() + Duration::from_secs(1);
     while acquisition.stats().frames_rx < sent && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(10));

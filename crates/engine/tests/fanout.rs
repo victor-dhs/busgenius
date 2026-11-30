@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use busgenius_core::{CanFrame, CanId};
 use busgenius_drivers::{CanInterface, ChannelConfig, VirtualBus, VirtualInterface};
-use busgenius_engine::{Acquisition, AcquisitionConfig, Batch, Receiver, Tap};
+use busgenius_engine::{Acquisition, AcquisitionConfig, Batch, Receiver, Tap, TimeOffset};
 
 fn open_node(bus: &VirtualBus) -> VirtualInterface {
     let mut node = bus.connect();
@@ -82,7 +82,7 @@ fn default_config_matches_the_spec() {
         config.timestamp_source,
         busgenius_core::TimestampSource::Hardware
     );
-    assert_eq!(config.time_offset_us, 0);
+    assert_eq!(config.time_offset, TimeOffset::Fixed(0));
 }
 
 #[test]
@@ -301,14 +301,14 @@ fn channel_and_time_offset_are_applied() {
         &bus,
         AcquisitionConfig {
             channel: 7,
-            time_offset_us: -1_000,
+            time_offset: TimeOffset::Fixed(-1_000),
             ..AcquisitionConfig::default()
         },
     );
     let clamped = spawn(
         &bus,
         AcquisitionConfig {
-            time_offset_us: i64::MIN,
+            time_offset: TimeOffset::Fixed(i64::MIN),
             ..AcquisitionConfig::default()
         },
     );
@@ -342,7 +342,7 @@ fn large_positive_time_offset_saturates() {
     let acquisition = spawn(
         &bus,
         AcquisitionConfig {
-            time_offset_us: i64::MAX,
+            time_offset: TimeOffset::Fixed(i64::MAX),
             ..AcquisitionConfig::default()
         },
     );

@@ -22,6 +22,25 @@ const RATE_WINDOW: Duration = Duration::from_secs(1);
 /// Longest wait for a subscriber to accept the final batch at stop.
 const FINAL_SEND_TIMEOUT: Duration = Duration::from_secs(1);
 
+/// How driver timestamps are converted to the session time base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimeOffset {
+    /// Microseconds added to every driver timestamp, saturating to `[0, u64::MAX]`.
+    Fixed(i64),
+    /// Offset estimated once, when the first frame is received: the microseconds elapsed
+    /// since `epoch` minus the frame's hardware timestamp. Clock drift is not corrected.
+    FromFirstFrame {
+        /// Session t0.
+        epoch: Instant,
+    },
+}
+
+impl Default for TimeOffset {
+    fn default() -> Self {
+        Self::Fixed(0)
+    }
+}
+
 /// Settings of an [`Acquisition`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AcquisitionConfig {
@@ -35,9 +54,8 @@ pub struct AcquisitionConfig {
     pub history_frames: usize,
     /// Quality of the interface's time base, carried to the recording.
     pub timestamp_source: TimestampSource,
-    /// Added to every driver timestamp to express it relative to the session t0,
-    /// saturating to `[0, u64::MAX]`.
-    pub time_offset_us: i64,
+    /// Conversion of driver timestamps to the session t0.
+    pub time_offset: TimeOffset,
 }
 
 impl Default for AcquisitionConfig {
@@ -48,7 +66,7 @@ impl Default for AcquisitionConfig {
             batch_max_age: Duration::from_millis(10),
             history_frames: 100_000,
             timestamp_source: TimestampSource::Hardware,
-            time_offset_us: 0,
+            time_offset: TimeOffset::default(),
         }
     }
 }
@@ -62,6 +80,8 @@ pub struct AcquisitionStats {
     pub frames_per_sec: f64,
     /// Receive errors since the start.
     pub errors: u64,
+    /// Driver overruns (frames lost inside the driver or controller) since the start.
+    pub driver_overruns: u64,
     /// Batches emitted since the start.
     pub batches: u64,
 }
@@ -71,6 +91,7 @@ struct Counters {
     stop: AtomicBool,
     frames_rx: AtomicU64,
     errors: AtomicU64,
+    driver_overruns: AtomicU64,
     batches: AtomicU64,
     /// `f64` stored as its bit pattern.
     frames_per_sec_bits: AtomicU64,
@@ -107,7 +128,9 @@ impl Shared {
 /// [`Batch`]es to every subscribed [`Tap`].
 ///
 /// The thread stops, emits a final batch and closes the interface on
-/// [`Acquisition::stop`] or on drop.
+/// [`Acquisition::stop`] or on drop. It also ends on its own when the interface reports
+/// [`DriverError::Disconnected`] or [`DriverError::NotOpen`]; see
+/// [`Acquisition::is_finished`].
 pub struct Acquisition {
     config: AcquisitionConfig,
     shared: Arc<Shared>,
@@ -182,16 +205,26 @@ impl Acquisition {
             frames_rx: counters.frames_rx.load(Ordering::Relaxed),
             frames_per_sec: f64::from_bits(counters.frames_per_sec_bits.load(Ordering::Relaxed)),
             errors: counters.errors.load(Ordering::Relaxed),
+            driver_overruns: counters.driver_overruns.load(Ordering::Relaxed),
             batches: counters.batches.load(Ordering::Relaxed),
         }
     }
 
-    /// Stops the thread and waits for it to finish.
+    /// `true` once the thread has ended on its own, before [`Acquisition::stop`]: the
+    /// interface was disconnected or is no longer open.
+    #[must_use]
+    pub fn is_finished(&self) -> bool {
+        self.thread.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
+    /// Stops the thread, waits for it to finish and returns the final counters, which
+    /// include every frame of the final batch.
     ///
     /// May take up to one second per subscriber whose queue stays full, while the final
     /// batch is delivered.
-    pub fn stop(mut self) {
+    pub fn stop(mut self) -> AcquisitionStats {
         self.shutdown();
+        self.stats()
     }
 
     fn shutdown(&mut self) {
@@ -216,6 +249,8 @@ struct Batcher<'a> {
     started: Instant,
     seq: u64,
     frames_emitted: u64,
+    /// Microsecond offset, fixed at construction or estimated at the first frame.
+    offset_us: Option<i64>,
 }
 
 impl<'a> Batcher<'a> {
@@ -227,6 +262,10 @@ impl<'a> Batcher<'a> {
             started: Instant::now(),
             seq: 0,
             frames_emitted: 0,
+            offset_us: match config.time_offset {
+                TimeOffset::Fixed(offset_us) => Some(offset_us),
+                TimeOffset::FromFirstFrame { .. } => None,
+            },
         }
     }
 
@@ -247,7 +286,16 @@ impl<'a> Batcher<'a> {
         if self.frames.is_empty() {
             self.started = Instant::now();
         }
-        let timestamp_us = offset_timestamp(frame.timestamp_us(), self.config.time_offset_us);
+        let offset_us = match (self.offset_us, self.config.time_offset) {
+            (Some(offset_us), _) => offset_us,
+            (None, TimeOffset::FromFirstFrame { epoch }) => {
+                let offset_us = estimate_offset(epoch.elapsed(), frame.timestamp_us());
+                self.offset_us = Some(offset_us);
+                offset_us
+            }
+            (None, TimeOffset::Fixed(offset_us)) => offset_us,
+        };
+        let timestamp_us = offset_timestamp(frame.timestamp_us(), offset_us);
         self.frames.push(
             frame
                 .with_channel(self.config.channel)
@@ -312,6 +360,13 @@ fn clamp_recv_timeout(remaining: Duration) -> Duration {
     remaining.clamp(MIN_RECV_TIMEOUT, RECV_TIMEOUT)
 }
 
+/// Offset mapping a hardware timestamp onto `elapsed` since the session t0, saturating.
+fn estimate_offset(elapsed: Duration, hardware_timestamp_us: u64) -> i64 {
+    let elapsed_us = i64::try_from(elapsed.as_micros()).unwrap_or(i64::MAX);
+    let hardware_us = i64::try_from(hardware_timestamp_us).unwrap_or(i64::MAX);
+    elapsed_us.saturating_sub(hardware_us)
+}
+
 /// Applies `offset_us` to a driver timestamp, saturating to `[0, u64::MAX]`.
 fn offset_timestamp(timestamp_us: u64, offset_us: i64) -> u64 {
     if offset_us >= 0 {
@@ -336,6 +391,9 @@ fn run(mut interface: Box<dyn CanInterface>, config: AcquisitionConfig, shared: 
             }
             Ok(None) => {}
             Err(DriverError::Disconnected | DriverError::NotOpen) => break,
+            Err(DriverError::Overrun) => {
+                counters.driver_overruns.fetch_add(1, Ordering::Relaxed);
+            }
             Err(_) => {
                 counters.errors.fetch_add(1, Ordering::Relaxed);
                 // Avoid spinning at 100% CPU when the driver keeps failing immediately.
@@ -366,7 +424,7 @@ fn run(mut interface: Box<dyn CanInterface>, config: AcquisitionConfig, shared: 
 mod tests {
     use std::time::Duration;
 
-    use super::{clamp_recv_timeout, offset_timestamp};
+    use super::{clamp_recv_timeout, estimate_offset, offset_timestamp};
 
     #[test]
     fn recv_timeout_is_clamped_between_one_and_ten_milliseconds() {
@@ -391,5 +449,13 @@ mod tests {
         assert_eq!(offset_timestamp(5_000, 1_000), 6_000);
         assert_eq!(offset_timestamp(5_000, i64::MIN), 0);
         assert_eq!(offset_timestamp(u64::MAX - 1, i64::MAX), u64::MAX);
+    }
+
+    #[test]
+    fn estimated_offset_saturates() {
+        assert_eq!(estimate_offset(Duration::from_micros(10), 4), 6);
+        assert_eq!(estimate_offset(Duration::from_micros(10), 25), -15);
+        assert_eq!(estimate_offset(Duration::MAX, 0), i64::MAX);
+        assert_eq!(estimate_offset(Duration::ZERO, u64::MAX), -i64::MAX);
     }
 }

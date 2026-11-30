@@ -23,4 +23,24 @@ pub enum DriverError {
     /// An invalid frame was built or received.
     #[error(transparent)]
     Frame(#[from] FrameError),
+    /// The driver backend is not available on this system.
+    #[error("{0}")]
+    Unavailable(&'static str),
+    /// An error reported by the PCAN-Basic library.
+    #[error("PCAN error 0x{code:X}: {text}")]
+    Pcan {
+        /// Raw PCAN-Basic status code.
+        code: u32,
+        /// Human-readable description of the status code.
+        text: String,
+    },
+    /// Frames were lost by the adapter or the driver.
+    #[error("receive overrun: frames were lost by the adapter or driver")]
+    Overrun,
+    /// The transmit queue is full.
+    #[error("transmit queue full, retry later")]
+    TxFull,
+    /// The channel name is not recognized.
+    #[error("invalid channel name: {0}")]
+    InvalidChannel(String),
 }

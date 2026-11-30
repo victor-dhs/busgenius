@@ -74,7 +74,10 @@ fn two_channels_at_9000_fps_are_recorded_without_loss() {
         Generator::spawn(open_node(&bus1), RATE_HZ).unwrap(),
     ];
     thread::sleep(Duration::from_secs(secs));
-    let sent: Vec<u64> = generators.into_iter().map(Generator::stop).collect();
+    let sent: Vec<u64> = generators
+        .into_iter()
+        .map(|generator| generator.stop().sent)
+        .collect();
 
     assert!(
         wait_for(Duration::from_secs(5), || {

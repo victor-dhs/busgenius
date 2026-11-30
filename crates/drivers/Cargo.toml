@@ -1,6 +1,6 @@
 [package]
 name = "busgenius-drivers"
-description = "CAN interface abstraction and drivers (virtual bus for now)."
+description = "CAN interface abstraction and drivers (virtual bus, PCAN)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,10 @@ publish.workspace = true
 busgenius-core.workspace = true
 crossbeam-channel.workspace = true
 thiserror.workspace = true
+libloading.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
 
 [lints.rust]
 unsafe_code = "warn"

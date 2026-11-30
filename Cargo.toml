@@ -20,11 +20,13 @@ clap = { version = "4", features = ["derive"] }
 crc32fast = "1.5"
 ctrlc = "3"
 crossbeam-channel = "0.5"
+libloading = "0.8"
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 tauri-build = { version = "2", features = [] }
 tempfile = "3"
 thiserror = "2"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
