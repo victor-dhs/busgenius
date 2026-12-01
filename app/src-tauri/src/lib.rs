@@ -1,8 +1,7 @@
 //! Tauri adapter of Busgenius: exposes the engine to the React UI (ADR-005).
 
-mod demo;
-
-use std::sync::Mutex;
+mod commands;
+mod state;
 
 use tauri::Manager;
 
@@ -13,14 +12,16 @@ use tauri::Manager;
 /// Panics if the Tauri application cannot be built.
 pub fn run() {
     tauri::Builder::default()
-        .setup(|app| {
-            app.manage(Mutex::new(demo::DemoState::start()?));
-            Ok(())
-        })
+        .manage(state::AppState::new())
         .invoke_handler(tauri::generate_handler![
-            demo::get_stats,
-            demo::start_generator,
-            demo::stop_generator
+            commands::list_interfaces,
+            commands::connect,
+            commands::disconnect,
+            commands::session_status,
+            commands::trace_tail,
+            commands::trace_window,
+            commands::fixed_view,
+            commands::set_filter
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Busgenius application")
@@ -28,9 +29,7 @@ pub fn run() {
             // Tauri exits the process without dropping managed state: stop the engine
             // threads explicitly so drivers are closed cleanly.
             if matches!(event, tauri::RunEvent::Exit) {
-                if let Ok(mut state) = app.state::<Mutex<demo::DemoState>>().lock() {
-                    state.shutdown();
-                }
+                app.state::<state::AppState>().close_session();
             }
         });
 }

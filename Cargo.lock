@@ -285,6 +285,7 @@ dependencies = [
  "busgenius-logio",
  "crossbeam-channel",
  "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

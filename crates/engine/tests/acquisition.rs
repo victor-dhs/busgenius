@@ -9,7 +9,7 @@ use busgenius_drivers::{
     BusState, BusStatus, CanInterface, Capabilities, ChannelConfig, DriverError, VirtualBus,
     VirtualInterface,
 };
-use busgenius_engine::{Acquisition, AcquisitionConfig, Generator, TimeOffset};
+use busgenius_engine::{Acquisition, AcquisitionConfig, Generator, Tap, TimeOffset};
 
 fn open_node(bus: &VirtualBus) -> VirtualInterface {
     let mut node = bus.connect();
@@ -80,6 +80,7 @@ type Scripted = Result<Option<CanFrame>, DriverError>;
 /// Interface that replays a script, then reports timeouts.
 struct ScriptedInterface {
     script: VecDeque<Scripted>,
+    state: BusState,
 }
 
 impl CanInterface for ScriptedInterface {
@@ -111,7 +112,7 @@ impl CanInterface for ScriptedInterface {
 
     fn status(&self) -> Result<BusStatus, DriverError> {
         Ok(BusStatus {
-            state: BusState::ErrorActive,
+            state: self.state,
             tec: None,
             rec: None,
         })
@@ -122,8 +123,17 @@ fn spawn_scripted(
     script: impl IntoIterator<Item = Scripted>,
     config: AcquisitionConfig,
 ) -> Acquisition {
+    spawn_scripted_in_state(script, config, BusState::ErrorActive)
+}
+
+fn spawn_scripted_in_state(
+    script: impl IntoIterator<Item = Scripted>,
+    config: AcquisitionConfig,
+    state: BusState,
+) -> Acquisition {
     let interface = ScriptedInterface {
         script: script.into_iter().collect(),
+        state,
     };
     Acquisition::spawn_with(Box::new(interface), config).unwrap()
 }
@@ -219,6 +229,17 @@ fn a_running_acquisition_is_not_finished() {
     acq.stop();
 }
 
+#[test]
+fn bus_state_is_published_in_the_stats() {
+    let acq = spawn_scripted_in_state([], AcquisitionConfig::default(), BusState::ErrorPassive);
+    assert!(
+        wait_for(Duration::from_secs(2), || acq.stats().bus_state
+            == Some(BusState::ErrorPassive)),
+        "{:?}",
+        acq.stats()
+    );
+}
+
 /// Interface that returns a frame on every call, forever.
 struct Endless;
 
@@ -264,4 +285,28 @@ fn stop_returns_the_final_counters() {
         stats.frames_rx,
         last.first_frame_index + last.frames.len() as u64
     );
+}
+
+#[test]
+fn spawn_subscribed_delivers_frames_emitted_at_startup() {
+    // The thread may emit its batch and end before `spawn_subscribed` returns: the tap
+    // must be subscribed before the first read.
+    for round in 0..50 {
+        let (tap, batches) = Tap::bounded(16);
+        let interface = ScriptedInterface {
+            script: [frame_at(1), frame_at(2), frame_at(3)]
+                .map(|f| Ok(Some(f)))
+                .into_iter()
+                .chain([Err(DriverError::Disconnected)])
+                .collect(),
+            state: BusState::ErrorActive,
+        };
+        let acquisition =
+            Acquisition::spawn_subscribed(Box::new(interface), AcquisitionConfig::default(), &tap)
+                .unwrap();
+        drop(tap);
+        let frames: usize = batches.iter().map(|batch| batch.frames.len()).sum();
+        assert_eq!(frames, 3, "round {round}");
+        assert!(wait_for(Duration::from_secs(2), || acquisition.is_finished()));
+    }
 }

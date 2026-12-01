@@ -121,12 +121,10 @@ fn parse_interface(name: &str) -> anyhow::Result<PcanInterface> {
 }
 
 /// Opens the hardware interface called `name`.
+///
+/// `name` was already checked by [`validate`].
 fn open_interface(name: &str, config: &ChannelConfig) -> anyhow::Result<Box<dyn CanInterface>> {
-    let mut interface = parse_interface(name)?;
-    interface
-        .open(config)
-        .with_context(|| format!("opening {name}"))?;
-    Ok(Box::new(interface))
+    busgenius_drivers::open_by_name(name, config).with_context(|| format!("opening {name}"))
 }
 
 /// One channel of a recording session: where its frames come from.
@@ -311,9 +309,9 @@ pub fn run(args: RecordArgs) -> anyhow::Result<ExitCode> {
             time_offset: source.time_offset,
             ..AcquisitionConfig::default()
         };
-        let acquisition = Acquisition::spawn_with(source.receiver, config)
+        // Subscribed before the first read, so no early batch can miss the recorder.
+        let acquisition = Acquisition::spawn_subscribed(source.receiver, config, &tap)
             .with_context(|| format!("starting the acquisition of channel {}", source.channel))?;
-        acquisition.subscribe(&tap);
         acquisitions.push(acquisition);
         transmitters.push(source.transmitter);
     }

@@ -12,6 +12,7 @@ busgenius-core.workspace = true
 busgenius-drivers.workspace = true
 busgenius-logio.workspace = true
 crossbeam-channel.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

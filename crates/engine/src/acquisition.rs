@@ -3,13 +3,13 @@
 
 use std::io;
 use std::mem;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use busgenius_core::{CanFrame, TimestampSource};
-use busgenius_drivers::{CanInterface, DriverError};
+use busgenius_drivers::{BusState, CanInterface, DriverError};
 
 use crate::batch::Batch;
 use crate::history::{self, History};
@@ -18,6 +18,8 @@ use crate::tap::{Delivery, Tap};
 const RECV_TIMEOUT: Duration = Duration::from_millis(10);
 /// Shortest timeout handed to the driver: a zero timeout means a non-blocking poll.
 const MIN_RECV_TIMEOUT: Duration = Duration::from_millis(1);
+/// Shortest delay between two controller state polls.
+const STATUS_POLL_INTERVAL: Duration = Duration::from_millis(200);
 const RATE_WINDOW: Duration = Duration::from_secs(1);
 /// Longest wait for a subscriber to accept the final batch at stop.
 const FINAL_SEND_TIMEOUT: Duration = Duration::from_secs(1);
@@ -84,9 +86,11 @@ pub struct AcquisitionStats {
     pub driver_overruns: u64,
     /// Batches emitted since the start.
     pub batches: u64,
+    /// Last controller state read from the interface; `None` until the first successful
+    /// poll.
+    pub bus_state: Option<BusState>,
 }
 
-#[derive(Default)]
 struct Counters {
     stop: AtomicBool,
     frames_rx: AtomicU64,
@@ -95,6 +99,44 @@ struct Counters {
     batches: AtomicU64,
     /// `f64` stored as its bit pattern.
     frames_per_sec_bits: AtomicU64,
+    /// `Option<BusState>` encoded by [`encode_bus_state`].
+    bus_state: AtomicU8,
+}
+
+impl Default for Counters {
+    fn default() -> Self {
+        Self {
+            stop: AtomicBool::new(false),
+            frames_rx: AtomicU64::new(0),
+            errors: AtomicU64::new(0),
+            driver_overruns: AtomicU64::new(0),
+            batches: AtomicU64::new(0),
+            frames_per_sec_bits: AtomicU64::new(0),
+            bus_state: AtomicU8::new(BUS_STATE_NONE),
+        }
+    }
+}
+
+/// Encoding of `None` in [`Counters::bus_state`].
+const BUS_STATE_NONE: u8 = u8::MAX;
+
+fn encode_bus_state(state: BusState) -> u8 {
+    match state {
+        BusState::ErrorActive => 0,
+        BusState::ErrorPassive => 1,
+        BusState::BusOff => 2,
+        BusState::Closed => 3,
+    }
+}
+
+fn decode_bus_state(value: u8) -> Option<BusState> {
+    match value {
+        0 => Some(BusState::ErrorActive),
+        1 => Some(BusState::ErrorPassive),
+        2 => Some(BusState::BusOff),
+        3 => Some(BusState::Closed),
+        _ => None,
+    }
 }
 
 /// Subscribers of a running acquisition. Once `closed`, new taps are not kept, so the
@@ -157,9 +199,38 @@ impl Acquisition {
         interface: Box<dyn CanInterface>,
         config: AcquisitionConfig,
     ) -> io::Result<Self> {
+        Self::spawn_inner(interface, config, Vec::new())
+    }
+
+    /// Starts reading `interface`, which must already be open, with `config`, and with
+    /// `tap` already subscribed.
+    ///
+    /// Unlike [`Acquisition::spawn_with`] followed by [`Acquisition::subscribe`], no
+    /// batch can be emitted before the subscription, even if the thread ends at once
+    /// (interface disconnected right after its first frames).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the operating system cannot create the thread.
+    pub fn spawn_subscribed(
+        interface: Box<dyn CanInterface>,
+        config: AcquisitionConfig,
+        tap: &Tap,
+    ) -> io::Result<Self> {
+        Self::spawn_inner(interface, config, vec![tap.clone()])
+    }
+
+    fn spawn_inner(
+        interface: Box<dyn CanInterface>,
+        config: AcquisitionConfig,
+        taps: Vec<Tap>,
+    ) -> io::Result<Self> {
         let shared = Arc::new(Shared {
             counters: Counters::default(),
-            subscribers: Mutex::new(Subscribers::default()),
+            subscribers: Mutex::new(Subscribers {
+                closed: false,
+                taps,
+            }),
             history: Mutex::new(History::new(config.history_frames)),
         });
         let thread_shared = Arc::clone(&shared);
@@ -207,6 +278,7 @@ impl Acquisition {
             errors: counters.errors.load(Ordering::Relaxed),
             driver_overruns: counters.driver_overruns.load(Ordering::Relaxed),
             batches: counters.batches.load(Ordering::Relaxed),
+            bus_state: decode_bus_state(counters.bus_state.load(Ordering::Relaxed)),
         }
     }
 
@@ -376,11 +448,22 @@ fn offset_timestamp(timestamp_us: u64, offset_us: i64) -> u64 {
     }
 }
 
+/// Publishes the controller state; a failed poll keeps the previous value.
+fn poll_status(interface: &dyn CanInterface, counters: &Counters) {
+    if let Ok(status) = interface.status() {
+        counters
+            .bus_state
+            .store(encode_bus_state(status.state), Ordering::Relaxed);
+    }
+}
+
 fn run(mut interface: Box<dyn CanInterface>, config: AcquisitionConfig, shared: &Shared) {
     let counters = &shared.counters;
     let mut batcher = Batcher::new(config, shared);
     let mut window_start = Instant::now();
     let mut window_frames: u32 = 0;
+    let mut last_poll = Instant::now();
+    poll_status(interface.as_ref(), counters);
 
     while !counters.stop.load(Ordering::Relaxed) {
         match interface.recv(batcher.recv_timeout()) {
@@ -401,6 +484,11 @@ fn run(mut interface: Box<dyn CanInterface>, config: AcquisitionConfig, shared: 
             }
         }
         batcher.emit_if_aged();
+
+        if last_poll.elapsed() >= STATUS_POLL_INTERVAL {
+            poll_status(interface.as_ref(), counters);
+            last_poll = Instant::now();
+        }
 
         let elapsed = window_start.elapsed();
         if elapsed >= RATE_WINDOW {

@@ -85,6 +85,22 @@ PEAK PCAN adapters (PCAN-USB, PCAN-USB Pro FD) are supported on Windows through 
 
 Bench procedures and validation results: [docs/bench/pcan.md](docs/bench/pcan.md) (in French).
 
+## Desktop app
+
+Minimal desktop app (Tauri v2 + React): live CAN trace. It connects to the virtual bus or a PCAN adapter, shows a scrolling trace (pause/resume, wheel and slider navigation) and a fixed view with one line per ID and its period, with ID/mask/format/direction filters and a status line (bus state, frames/s, losses). The app sends no frames; the adapter still acknowledges frames on the bus unless Listen only is checked.
+
+Prerequisites: Node.js 24, pnpm via corepack (`corepack enable`), Rust stable and the Tauri v2 platform prerequisites (see above).
+
+```sh
+cd app
+pnpm install
+pnpm tauri dev
+```
+
+For performance checks use `pnpm tauri dev --release` (optimized Rust; the debug build is much slower).
+
+The trace keeps the last 1 000 000 frames. Validation results and the manual checklist: [docs/bench/m2-app.md](docs/bench/m2-app.md) (in French).
+
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).

@@ -46,3 +46,20 @@ fn closed_interface_reports_closed_and_not_open() {
 fn attached_channels_never_panics() {
     let _ = attached_channels();
 }
+
+#[test]
+fn open_by_name_refuses_unknown_and_invalid_names() {
+    let config = ChannelConfig::default();
+    assert_eq!(
+        busgenius_drivers::open_by_name("foo:1", &config).err(),
+        Some(DriverError::InvalidChannel("foo:1".into()))
+    );
+    assert_eq!(
+        busgenius_drivers::open_by_name("virtual", &config).err(),
+        Some(DriverError::InvalidChannel("virtual".into()))
+    );
+    assert_eq!(
+        busgenius_drivers::open_by_name("pcan:usb0", &config).err(),
+        Some(DriverError::InvalidChannel("pcan:usb0".into()))
+    );
+}
