@@ -2,7 +2,8 @@ import { Check, RotateCcw } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { setFilter, type FilterArgs } from "@/api";
+import { setFilter } from "@/api";
+import { FilterProfiles } from "@/components/filter-profiles";
 import { FilterRules } from "@/components/filter-rules";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,28 +11,13 @@ import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { parseChannels } from "@/lib/channels";
-import { rulesToIdList, type IdMode, type IdRule } from "@/lib/id-rules";
+import { DEFAULT_DRAFT as DEFAULTS, draftKey, type FilterDraft } from "@/lib/filter-draft";
+import { rulesToIdList, type IdMode } from "@/lib/id-rules";
 
-type Format = "any" | "standard" | "extended";
-type Direction = "any" | "rx" | "tx";
+type Format = FilterDraft["format"];
+type Direction = FilterDraft["direction"];
 
-const DEFAULTS = {
-  idMode: "hide" as IdMode,
-  rules: [] as IdRule[],
-  mask: "",
-  format: "any" as Format,
-  direction: "any" as Direction,
-  kinds: { data: true, remote: true, error: true },
-  channels: "",
-};
-
-type Draft = Omit<FilterArgs, "ids" | "channels"> & {
-  idMode: IdMode;
-  rules: IdRule[];
-  channels: string;
-};
-
-const DEFAULTS_KEY = JSON.stringify(DEFAULTS);
+const DEFAULTS_KEY = draftKey(DEFAULTS);
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -57,11 +43,11 @@ export function Filters() {
   const [enabled, setEnabled] = useState(false);
   const [applied, setApplied] = useState(DEFAULTS_KEY);
 
-  const draft: Draft = { idMode, rules, mask, format, direction, kinds, channels };
-  const pending = enabled && JSON.stringify(draft) !== applied;
+  const draft: FilterDraft = { idMode, rules, mask, format, direction, kinds, channels };
+  const pending = enabled && draftKey(draft) !== applied;
 
   /** Sends `next` to the backend; returns whether it is now the active filter. */
-  const send = async (next: Draft): Promise<boolean> => {
+  const send = async (next: FilterDraft): Promise<boolean> => {
     const { idMode, rules, channels, ...rest } = next;
     const ids = rulesToIdList(rules, idMode);
     if (ids === null) {
@@ -84,10 +70,10 @@ export function Filters() {
     }
   };
 
-  /** Applies the panel as it is on screen and turns the filter on. */
-  const apply = async () => {
-    if (await send(draft)) {
-      setApplied(JSON.stringify(draft));
+  /** Applies `next` (by default the panel as it is on screen) and turns the filter on. */
+  const apply = async (next: FilterDraft = draft) => {
+    if (await send(next)) {
+      setApplied(draftKey(next));
       setEnabled(true);
     }
   };
@@ -102,16 +88,34 @@ export function Filters() {
     void apply();
   };
 
-  /** Empties the panel only: the backend filter changes when it is applied. */
-  const reset = () => {
-    setIdMode(DEFAULTS.idMode);
-    setRules(DEFAULTS.rules);
-    setMask(DEFAULTS.mask);
-    setFormat(DEFAULTS.format);
-    setDirection(DEFAULTS.direction);
-    setKinds(DEFAULTS.kinds);
-    setChannels(DEFAULTS.channels);
+  /** Puts `next` in the panel, without sending it. */
+  const fill = (next: FilterDraft) => {
+    setIdMode(next.idMode);
+    setRules(next.rules);
+    setMask(next.mask);
+    setFormat(next.format);
+    setDirection(next.direction);
+    setKinds(next.kinds);
+    setChannels(next.channels);
   };
+
+  /**
+   * A saved filter is shown and applied at once; "none" empties the panel and turns it off.
+   * The panel changes only once the backend has answered, together with the on/off state, so
+   * that it never shows the new fields against the old state (a flash of "Changes not applied").
+   */
+  const loadProfile = async (next: FilterDraft | null) => {
+    const target = next ?? DEFAULTS;
+    const ok = await send(target);
+    fill(target);
+    if (ok) {
+      setApplied(draftKey(target));
+      setEnabled(next !== null);
+    }
+  };
+
+  /** Empties the panel only: the backend filter changes when it is applied. */
+  const reset = () => fill(DEFAULTS);
 
   const kindOptions = [
     { key: "data", label: t("filters.data") },
@@ -143,6 +147,15 @@ export function Filters() {
           </label>
         </div>
       </div>
+
+      <FilterProfiles
+        draft={draft}
+        onLoad={(next) => void loadProfile(next)}
+        // While the filter is on, what is saved is also what runs on the bus.
+        onSave={() => {
+          if (enabled) void apply();
+        }}
+      />
 
       <Field label={t("filters.ids")}>
         <Segmented

@@ -73,6 +73,13 @@
     "hideListed": "Hide these",
     "onlyListed": "Show only these",
     "addId": "Add an id or a range",
-    "add": "Add"
+    "add": "Add",
+    "profile": "Saved filter",
+    "noProfile": "None (no filter)",
+    "saveProfile": "Save changes",
+    "saveProfileAs": "Save as new",
+    "deleteProfile": "Delete saved filter",
+    "profileName": "Filter name",
+    "save": "Save"
   }
 }

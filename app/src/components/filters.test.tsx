@@ -16,7 +16,10 @@ function addId(text: string) {
 }
 
 describe("Filters", () => {
-  beforeEach(() => vi.mocked(setFilter).mockClear());
+  beforeEach(() => {
+    vi.mocked(setFilter).mockClear();
+    localStorage.clear();
+  });
 
   it("starts off and sends nothing while the panel is edited", () => {
     render(<Filters />);
@@ -90,5 +93,95 @@ describe("Filters", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset fields" }));
     expect(screen.queryByRole("list", { name: "Listed ids" })).not.toBeInTheDocument();
     expect(setFilter).not.toHaveBeenCalled();
+  });
+
+  it("saves the panel as a profile and applies it again later", async () => {
+    const { unmount } = render(<Filters />);
+    addId("1A0");
+    fireEvent.click(screen.getByRole("button", { name: "Save as new" }));
+    fireEvent.change(screen.getByLabelText("Filter name"), {
+      target: { value: "No 1A0" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    unmount();
+
+    // A new panel (as after a restart) finds the profile in local storage.
+    render(<Filters />);
+    expect(screen.queryByRole("list", { name: "Listed ids" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Saved filter"), { target: { value: "No 1A0" } });
+    expect(await screen.findByRole("list", { name: "Listed ids" })).toHaveTextContent("1A0");
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-checked", "true"));
+    expect(sent()).toMatchObject({ ids: "0-19F, 1A1-1FFFFFFF" });
+  });
+
+  it("applies the changes when they are saved while the filter is on", async () => {
+    render(<Filters />);
+    addId("1A0");
+    fireEvent.click(screen.getByRole("button", { name: "Save as new" }));
+    fireEvent.change(screen.getByLabelText("Filter name"), { target: { value: "No 1A0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(setFilter).not.toHaveBeenCalled();
+
+    fireEvent.click(toggle());
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-checked", "true"));
+    addId("2B0");
+    expect(screen.getByText("Changes not applied")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(screen.queryByText("Changes not applied")).not.toBeInTheDocument());
+    expect(sent()).toMatchObject({ ids: "0-19F, 1A1-2AF, 2B1-1FFFFFFF" });
+  });
+
+  it("deletes the selected profile", () => {
+    render(<Filters />);
+    fireEvent.click(screen.getByRole("button", { name: "Save as new" }));
+    fireEvent.change(screen.getByLabelText("Filter name"), {
+      target: { value: "Tmp" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("option", { name: "Tmp" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete saved filter" }));
+    expect(screen.queryByRole("option", { name: "Tmp" })).not.toBeInTheDocument();
+  });
+
+  it("empties the panel and turns the filter off when no saved filter is picked", async () => {
+    render(<Filters />);
+    addId("1A0");
+    fireEvent.click(screen.getByRole("button", { name: "Save as new" }));
+    fireEvent.change(screen.getByLabelText("Filter name"), {
+      target: { value: "No 1A0" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(screen.getByLabelText("Saved filter"), { target: { value: "No 1A0" } });
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-checked", "true"));
+
+    fireEvent.change(screen.getByLabelText("Saved filter"), { target: { value: "" } });
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-checked", "false"));
+    expect(sent()).toMatchObject({ ids: "" });
+    expect(screen.queryByRole("list", { name: "Listed ids" })).not.toBeInTheDocument();
+  });
+
+  it("never flags pending changes while a saved filter is being loaded", async () => {
+    render(<Filters />);
+    addId("1A0");
+    fireEvent.click(screen.getByRole("button", { name: "Save as new" }));
+    fireEvent.change(screen.getByLabelText("Filter name"), {
+      target: { value: "No 1A0" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(screen.getByLabelText("Saved filter"), { target: { value: "No 1A0" } });
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-checked", "true"));
+
+    // The backend answers later: until then nothing on screen may change.
+    let answer = () => {};
+    vi.mocked(setFilter).mockImplementationOnce(
+      () => new Promise<void>((resolve) => (answer = resolve)),
+    );
+    fireEvent.change(screen.getByLabelText("Saved filter"), { target: { value: "" } });
+    expect(screen.queryByText("Changes not applied")).not.toBeInTheDocument();
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+
+    answer();
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-checked", "false"));
+    expect(screen.queryByText("Changes not applied")).not.toBeInTheDocument();
   });
 });
