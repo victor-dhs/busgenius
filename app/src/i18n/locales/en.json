@@ -38,5 +38,27 @@
     "overwritten": "overwritten",
     "ui": "UI",
     "fps": "{{fps}} fps"
+  },
+  "filters": {
+    "title": "Filters",
+    "ids": "IDs",
+    "idsPlaceholder": "e.g. 100-1FF, 18FEF100",
+    "mask": "Mask",
+    "maskPlaceholder": "VALUE/MASK, e.g. 100/7F0",
+    "format": "Format",
+    "direction": "Direction",
+    "any": "Any",
+    "standard": "Standard",
+    "extended": "Extended",
+    "kinds": "Frame types",
+    "data": "Data",
+    "remote": "Remote",
+    "error": "Error",
+    "channels": "Channels",
+    "channelsPlaceholder": "All (e.g. 0, 1)",
+    "apply": "Apply",
+    "clear": "Clear",
+    "invalidChannels": "channels must be numbers from 0 to 255, separated by commas or spaces",
+    "failed": "Filter not applied: {{message}}"
   }
 }
