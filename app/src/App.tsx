@@ -5,6 +5,9 @@ import { useTranslation } from "react-i18next";
 import { sessionStatus, type Status } from "@/api";
 import { Connection } from "@/features/connection/connection";
 import { Filters } from "@/features/filters/filters";
+import { LayoutSwitch } from "@/features/layout/layout-switch";
+import { SplitView } from "@/features/layout/split-view";
+import { useLayout } from "@/features/layout/use-layout";
 import { Fps } from "@/features/status/fps";
 import { LiveStats } from "@/features/status/live-stats";
 import { StatusLine } from "@/features/status/status-line";
@@ -14,7 +17,7 @@ import { usePoll } from "@/hooks/use-poll";
 
 /**
  * Screen layout: top bar (connection), view rail, side panel (filters), main area (fixed view
- * above the trace) and bottom status bar. Each area scrolls on its own; the window never does.
+ * above the trace, resizable) and bottom status bar. Each area scrolls on its own; the window never does.
  */
 export default function App() {
   const { t } = useTranslation();
@@ -22,6 +25,7 @@ export default function App() {
   // Bumped on each connect: remounts the trace, which returns to the live tail.
   const [session, setSession] = useState(0);
   usePoll(sessionStatus, setStatus, 100);
+  const [layout, setLayout] = useLayout();
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -34,7 +38,10 @@ export default function App() {
           state={status?.state ?? "disconnected"}
           onConnected={() => setSession((n) => n + 1)}
         />
-        <LiveStats status={status} />
+        <div className="ml-auto flex items-center gap-4">
+          <LiveStats status={status} />
+          <LayoutSwitch mode={layout.mode} onChange={(mode) => setLayout({ ...layout, mode })} />
+        </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -47,13 +54,15 @@ export default function App() {
           <Filters />
         </aside>
 
-        <main className="flex min-w-0 flex-1 flex-col">
-          <section aria-label={t("app.fixedView")} className="h-2/5 min-h-0 overflow-auto border-b">
-            <FixedTrace />
-          </section>
-          <section aria-label={t("app.trace")} className="min-h-0 flex-1 overflow-hidden">
-            <ScrollTrace key={session} />
-          </section>
+        <main className="min-w-0 flex-1">
+          <SplitView
+            layout={layout}
+            onRatioChange={(ratio) => setLayout({ ...layout, ratio })}
+            top={<FixedTrace />}
+            bottom={<ScrollTrace key={session} />}
+            topLabel={t("app.fixedView")}
+            bottomLabel={t("app.trace")}
+          />
         </main>
       </div>
 

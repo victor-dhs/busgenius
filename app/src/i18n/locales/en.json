@@ -104,6 +104,14 @@
     },
     "ordinalName": "# (frame number)"
   },
+  "layout": {
+    "label": "Views shown",
+    "fixed": "Fixed view only",
+    "both": "Fixed view and trace",
+    "trace": "Trace only",
+    "separator": "Resize the fixed view and the trace",
+    "separatorHint": "Drag to resize, double-click to reset"
+  },
   "columns": {
     "title": "Columns"
   }

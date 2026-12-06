@@ -1,8 +1,12 @@
+import type { ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 
 interface Option<T extends string> {
   value: T;
   label: string;
+  /** Shown instead of the label, which then names the button for screen readers and tooltips. */
+  icon?: ReactNode;
 }
 
 interface SegmentedProps<T extends string> {
@@ -34,14 +38,16 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={o.value === value}
           onClick={() => onChange(o.value)}
+          aria-label={o.icon ? o.label : undefined}
+          title={o.icon ? o.label : undefined}
           className={cn(
-            "h-6 flex-1 px-2 text-xs outline-none transition-colors focus-visible:bg-secondary",
+            "flex h-6 flex-1 items-center justify-center px-2 text-xs outline-none transition-colors focus-visible:bg-secondary [&_svg]:size-3.5",
             o.value === value
               ? "bg-secondary text-foreground"
               : "text-muted-foreground hover:text-foreground",
           )}
         >
-          {o.label}
+          {o.icon ?? o.label}
         </button>
       ))}
     </div>
