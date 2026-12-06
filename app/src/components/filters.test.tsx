@@ -7,37 +7,88 @@ import { Filters } from "./filters";
 
 vi.mock("@/api", () => ({ setFilter: vi.fn(() => Promise.resolve()) }));
 
+const sent = () => vi.mocked(setFilter).mock.calls.at(-1)?.[0];
+const toggle = () => screen.getByRole("switch", { name: "Filter on or off" });
+
+function addId(text: string) {
+  fireEvent.change(screen.getByLabelText("Add an id or a range"), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+}
+
 describe("Filters", () => {
   beforeEach(() => vi.mocked(setFilter).mockClear());
 
-  it("sends the typed filter on Apply", async () => {
+  it("starts off and sends nothing while the panel is edited", () => {
     render(<Filters />);
-    fireEvent.change(screen.getByLabelText("IDs"), { target: { value: "100-1FF" } });
-    fireEvent.click(screen.getByRole("radio", { name: "Extended" }));
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    await waitFor(() => expect(setFilter).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(setFilter).mock.calls[0][0]).toMatchObject({
-      ids: "100-1FF",
-      format: "extended",
-      channels: [],
-    });
-  });
-
-  it("refuses invalid channels without calling the backend", async () => {
-    render(<Filters />);
-    fireEvent.change(screen.getByLabelText("Channels"), { target: { value: "abc" } });
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("channels must be numbers");
+    addId("100");
+    expect(toggle()).toHaveAttribute("aria-checked", "false");
     expect(setFilter).not.toHaveBeenCalled();
   });
 
-  it("resets every field and the backend filter on Clear", async () => {
+  it("hides the listed ids by default", async () => {
     render(<Filters />);
-    fireEvent.change(screen.getByLabelText("IDs"), { target: { value: "100" } });
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.getByLabelText("IDs")).toHaveValue("");
-    await waitFor(() =>
-      expect(setFilter).toHaveBeenCalledWith(expect.objectContaining({ ids: "" })),
-    );
+    addId("100");
+    fireEvent.click(screen.getByRole("radio", { name: "Extended" }));
+    fireEvent.click(toggle());
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-checked", "true"));
+    expect(sent()).toMatchObject({ ids: "0-FF, 101-1FFFFFFF", format: "extended", channels: [] });
+  });
+
+  it("shows only the listed ids in that mode", async () => {
+    render(<Filters />);
+    addId("100-1FF");
+    addId("300");
+    fireEvent.click(screen.getByRole("radio", { name: "Show only these" }));
+    fireEvent.click(toggle());
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-checked", "true"));
+    expect(sent()).toMatchObject({ ids: "100-1FF, 300" });
+  });
+
+  it("keeps the rules when turned off, and lets every frame through", async () => {
+    render(<Filters />);
+    addId("100");
+    fireEvent.click(toggle());
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(toggle());
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-checked", "false"));
+    expect(sent()).toMatchObject({ ids: "", format: "any" });
+    expect(screen.getByRole("list", { name: "Listed ids" })).toHaveTextContent("100");
+  });
+
+  it("shows changes made while on until they are applied", async () => {
+    render(<Filters />);
+    fireEvent.click(toggle());
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-checked", "true"));
+    expect(screen.queryByText("Changes not applied")).not.toBeInTheDocument();
+
+    addId("200");
+    expect(screen.getByText("Changes not applied")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+    await waitFor(() => expect(screen.queryByText("Changes not applied")).not.toBeInTheDocument());
+    expect(sent()).toMatchObject({ ids: "0-1FF, 201-1FFFFFFF" });
+  });
+
+  it("flags an invalid id without adding a rule", () => {
+    render(<Filters />);
+    addId("ZZZ");
+    expect(screen.getByRole("alert")).toHaveTextContent("hexadecimal id");
+    expect(screen.queryByRole("list", { name: "Listed ids" })).not.toBeInTheDocument();
+  });
+
+  it("refuses invalid channels and stays off", async () => {
+    render(<Filters />);
+    fireEvent.change(screen.getByLabelText("Channels"), { target: { value: "abc" } });
+    fireEvent.click(toggle());
+    expect(await screen.findByRole("alert")).toHaveTextContent("channels must be numbers");
+    expect(setFilter).not.toHaveBeenCalled();
+    expect(toggle()).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("empties the panel on Reset without touching the backend", () => {
+    render(<Filters />);
+    addId("100");
+    fireEvent.click(screen.getByRole("button", { name: "Reset fields" }));
+    expect(screen.queryByRole("list", { name: "Listed ids" })).not.toBeInTheDocument();
+    expect(setFilter).not.toHaveBeenCalled();
   });
 });

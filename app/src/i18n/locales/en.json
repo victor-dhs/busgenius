@@ -42,7 +42,7 @@
   "filters": {
     "title": "Filters",
     "ids": "IDs",
-    "idsPlaceholder": "e.g. 100-1FF, 18FEF100",
+    "idsPlaceholder": "100 or 100-1FF",
     "mask": "Mask",
     "maskPlaceholder": "VALUE/MASK, e.g. 100/7F0",
     "format": "Format",
@@ -56,9 +56,23 @@
     "error": "Error",
     "channels": "Channels",
     "channelsPlaceholder": "All (e.g. 0, 1)",
-    "apply": "Apply",
-    "clear": "Clear",
+    "apply": "Apply changes",
     "invalidChannels": "channels must be numbers from 0 to 255, separated by commas or spaces",
-    "failed": "Filter not applied: {{message}}"
+    "failed": "Filter not applied: {{message}}",
+    "rules": "Listed ids",
+    "invalidId": "Enter a hexadecimal id or range up to 1FFFFFFF, e.g. 100 or 100-1FF",
+    "enableRule": "Use {{id}}",
+    "removeRule": "Remove {{id}}",
+    "everythingHidden": "the rules hide every id",
+    "pending": "Changes not applied",
+    "on": "On",
+    "off": "Off",
+    "toggle": "Filter on or off",
+    "reset": "Reset fields",
+    "idMode": "What the listed ids do",
+    "hideListed": "Hide these",
+    "onlyListed": "Show only these",
+    "addId": "Add an id or a range",
+    "add": "Add"
   }
 }

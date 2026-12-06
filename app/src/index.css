@@ -73,6 +73,15 @@
     @apply bg-background text-xs text-foreground antialiased;
     font-family: var(--font-sans);
   }
+  /* Tailwind v4 leaves the default arrow on buttons: show a hand on anything clickable. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  input[type="checkbox"]:not(:disabled),
+  select:not(:disabled),
+  label:has(> input[type="checkbox"]:not(:disabled)),
+  label:has(> [role="switch"]:not(:disabled)) {
+    cursor: pointer;
+  }
   .tabular {
     font-variant-numeric: tabular-nums;
   }

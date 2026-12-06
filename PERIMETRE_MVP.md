@@ -194,6 +194,7 @@ Ajouter ici toutes idées de features/améliorations.
 - Décodage J1939 DM1 / DTC.
 - Drivers Kvaser, Vector XL.
 - Panneaux personnalisables (jauges, boutons d'émission).
+- **Filtres par entrée** (F-TRC-04) : remplacer le jeu unique de critères combinés en ET (`TraceFilter`) par une liste d'entrées, chacune avec son ID ou sa plage, son format (std / ext / any), sa direction et son canal ; une trame est « listée » si elle correspond à au moins une entrée, puis le mode global masque les entrées listées ou ne montre qu'elles. Permet par exemple « `100` standard ou `18FEF100` étendu », impossible aujourd'hui (format et direction s'appliquent à toutes les trames, et un `100` std et ext ont le même ID brut). Côté Rust : `FilterEntry { ids, format, direction, channel }`, `TraceFilter { entries, mode: Hide | Only, kinds, mask }`, commande `set_filter(entries, mode, kinds, mask)` ; côté front, chaque ligne de la liste d'IDs reçoit ses propres critères et le calcul des plages complémentaires (`rulesToIdList`) disparaît.
 
 ### Hors périmètre identifié (projets à part entière)
 

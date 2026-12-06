@@ -1,24 +1,37 @@
-import { Check, X } from "lucide-react";
+import { Check, RotateCcw } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { setFilter, type FilterArgs } from "@/api";
+import { FilterRules } from "@/components/filter-rules";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
+import { Switch } from "@/components/ui/switch";
 import { parseChannels } from "@/lib/channels";
+import { rulesToIdList, type IdMode, type IdRule } from "@/lib/id-rules";
 
 type Format = "any" | "standard" | "extended";
 type Direction = "any" | "rx" | "tx";
 
 const DEFAULTS = {
-  ids: "",
+  idMode: "hide" as IdMode,
+  rules: [] as IdRule[],
   mask: "",
   format: "any" as Format,
   direction: "any" as Direction,
   kinds: { data: true, remote: true, error: true },
   channels: "",
 };
+
+type Draft = Omit<FilterArgs, "ids" | "channels"> & {
+  idMode: IdMode;
+  rules: IdRule[];
+  channels: string;
+};
+
+const DEFAULTS_KEY = JSON.stringify(DEFAULTS);
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -32,42 +45,72 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 /** Side panel filters. They are applied by the Rust backend to both the trace and the fixed view. */
 export function Filters() {
   const { t } = useTranslation();
-  const [ids, setIds] = useState(DEFAULTS.ids);
+  const [idMode, setIdMode] = useState<IdMode>(DEFAULTS.idMode);
+  const [rules, setRules] = useState(DEFAULTS.rules);
   const [mask, setMask] = useState(DEFAULTS.mask);
   const [format, setFormat] = useState<Format>(DEFAULTS.format);
   const [direction, setDirection] = useState<Direction>(DEFAULTS.direction);
   const [kinds, setKinds] = useState(DEFAULTS.kinds);
   const [channels, setChannels] = useState(DEFAULTS.channels);
   const [message, setMessage] = useState("");
+  // Whether the backend filters with the panel (it starts without a filter), and with which state.
+  const [enabled, setEnabled] = useState(false);
+  const [applied, setApplied] = useState(DEFAULTS_KEY);
 
-  const send = async (args: Omit<FilterArgs, "channels"> & { channels: string }) => {
-    const parsed = parseChannels(args.channels);
+  const draft: Draft = { idMode, rules, mask, format, direction, kinds, channels };
+  const pending = enabled && JSON.stringify(draft) !== applied;
+
+  /** Sends `next` to the backend; returns whether it is now the active filter. */
+  const send = async (next: Draft): Promise<boolean> => {
+    const { idMode, rules, channels, ...rest } = next;
+    const ids = rulesToIdList(rules, idMode);
+    if (ids === null) {
+      setMessage(t("filters.everythingHidden"));
+      return false;
+    }
+    const parsed = parseChannels(channels);
     if (parsed === null) {
       setMessage(t("filters.invalidChannels"));
-      return;
+      return false;
     }
     try {
-      await setFilter({ ...args, channels: parsed });
+      await setFilter({ ...rest, ids, channels: parsed });
       setMessage("");
+      return true;
     } catch (e) {
       // The previous filter stays active in the backend.
       setMessage(String(e));
+      return false;
     }
   };
 
-  const apply = (e: FormEvent) => {
-    e.preventDefault();
-    void send({ ids, mask, format, direction, kinds, channels });
+  /** Applies the panel as it is on screen and turns the filter on. */
+  const apply = async () => {
+    if (await send(draft)) {
+      setApplied(JSON.stringify(draft));
+      setEnabled(true);
+    }
   };
 
-  const clear = () => {
-    setIds(DEFAULTS.ids);
+  /** Lets every frame through again; the panel keeps its rules for the next time. */
+  const turnOff = async () => {
+    if (await send(DEFAULTS)) setEnabled(false);
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void apply();
+  };
+
+  /** Empties the panel only: the backend filter changes when it is applied. */
+  const reset = () => {
+    setIdMode(DEFAULTS.idMode);
+    setRules(DEFAULTS.rules);
     setMask(DEFAULTS.mask);
     setFormat(DEFAULTS.format);
     setDirection(DEFAULTS.direction);
     setKinds(DEFAULTS.kinds);
     setChannels(DEFAULTS.channels);
-    void send(DEFAULTS);
   };
 
   const kindOptions = [
@@ -77,20 +120,42 @@ export function Filters() {
   ] as const;
 
   return (
-    <form onSubmit={apply} className="flex flex-col gap-3">
-      <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {t("filters.title")}
-      </h2>
+    <form onSubmit={onSubmit} className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {t("filters.title")}
+        </h2>
+        <div className="flex items-center gap-2">
+          {pending && (
+            <Badge tone="warn" dot>
+              {t("filters.pending")}
+            </Badge>
+          )}
+          <label className="flex items-center gap-2 rounded-md px-1.5 py-0.5 hover:bg-secondary">
+            <span className={enabled ? "font-medium text-primary" : "text-muted-foreground"}>
+              {enabled ? t("filters.on") : t("filters.off")}
+            </span>
+            <Switch
+              checked={enabled}
+              onCheckedChange={(on) => void (on ? apply() : turnOff())}
+              aria-label={t("filters.toggle")}
+            />
+          </label>
+        </div>
+      </div>
 
-      <label className="flex flex-col gap-1">
-        <span className="text-muted-foreground">{t("filters.ids")}</span>
-        <Input
-          value={ids}
-          onChange={(e) => setIds(e.target.value)}
-          placeholder={t("filters.idsPlaceholder")}
-          className="font-mono"
+      <Field label={t("filters.ids")}>
+        <Segmented
+          label={t("filters.idMode")}
+          value={idMode}
+          onChange={setIdMode}
+          options={[
+            { value: "hide", label: t("filters.hideListed") },
+            { value: "only", label: t("filters.onlyListed") },
+          ]}
         />
-      </label>
+        <FilterRules rules={rules} onChange={setRules} />
+      </Field>
 
       <label className="flex flex-col gap-1">
         <span className="text-muted-foreground">{t("filters.mask")}</span>
@@ -155,13 +220,15 @@ export function Filters() {
       </label>
 
       <div className="flex gap-2">
-        <Button type="submit" className="flex-1">
-          <Check aria-hidden />
-          {t("filters.apply")}
-        </Button>
-        <Button type="button" variant="outline" onClick={clear}>
-          <X aria-hidden />
-          {t("filters.clear")}
+        {pending && (
+          <Button type="submit" className="flex-1">
+            <Check aria-hidden />
+            {t("filters.apply")}
+          </Button>
+        )}
+        <Button type="button" variant="ghost" onClick={reset} className="ml-auto">
+          <RotateCcw aria-hidden />
+          {t("filters.reset")}
         </Button>
       </div>
 
