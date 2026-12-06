@@ -3,16 +3,17 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { setFilter } from "@/api";
-import { FilterProfiles } from "@/components/filter-profiles";
-import { FilterRules } from "@/components/filter-rules";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
-import { parseChannels } from "@/lib/channels";
-import { DEFAULT_DRAFT as DEFAULTS, draftKey, type FilterDraft } from "@/lib/filter-draft";
-import { rulesToIdList, type IdMode } from "@/lib/id-rules";
+
+import { parseChannels } from "./channels";
+import { DEFAULT_DRAFT as DEFAULTS, draftKey, type FilterDraft } from "./filter-draft";
+import { FilterProfiles } from "./filter-profiles";
+import { FilterRules } from "./filter-rules";
+import { rulesToIdList, type IdMode } from "./id-rules";
 
 type Format = FilterDraft["format"];
 type Direction = FilterDraft["direction"];

@@ -38,9 +38,9 @@ En attendant F-SES-01, les filtres enregistrés sont stockés **par le front**, 
 }
 ```
 
-`draft` est l'état complet du panneau (`FilterDraft`, `app/src/lib/filter-draft.ts`), pas les arguments envoyés au backend : on recharge ainsi la liste d'IDs telle que l'utilisateur l'a saisie (avec les lignes désactivées et le mode Hide / Show only), et les plages complémentaires sont recalculées à l'application. Les IDs (`from`, `to`) sont stockés en nombres décimaux.
+`draft` est l'état complet du panneau (`FilterDraft`, `app/src/features/filters/filter-draft.ts`), pas les arguments envoyés au backend : on recharge ainsi la liste d'IDs telle que l'utilisateur l'a saisie (avec les lignes désactivées et le mode Hide / Show only), et les plages complémentaires sont recalculées à l'application. Les IDs (`from`, `to`) sont stockés en nombres décimaux.
 
-Le code est dans `app/src/lib/filter-profiles.ts` (`loadProfiles`, `saveProfiles`, `upsertProfile`, `removeProfile`) :
+Le code est dans `app/src/features/filters/profile-storage.ts` (`loadProfiles`, `saveProfiles`, `upsertProfile`, `removeProfile`) :
 
 - La lecture est défensive : une valeur illisible, une autre `version` ou une entrée mal formée sont ignorées, sans casser le panneau. Les champs absents d'un `draft` reprennent la valeur de `DEFAULT_DRAFT`, ce qui permet d'ajouter un champ au panneau sans changer de version.
 - Toute modification de structure incompatible incrémente `version`.
@@ -60,7 +60,7 @@ Le stockage dépend de l'origine de la page : `pnpm tauri dev` sert l'interface 
 
 ## Conséquences
 
-- Aucune commande Rust à ajouter : la fonctionnalité est livrable tout de suite et testée côté front (`filter-profiles.test.ts`, `filters.test.tsx`).
+- Aucune commande Rust à ajouter : la fonctionnalité est livrable tout de suite et testée côté front (`profile-storage.test.ts`, `filters.test.tsx`).
 - Les filtres sont liés à une machine et à un utilisateur Windows : pas de partage entre postes, pas de versionnement dans git, perdus si le profil WebView est effacé.
 - À la création du fichier de session (F-SES-01), les filtres enregistrés y migreront. Prévoir une reprise unique du contenu de `busgenius.filterProfiles` vers la session, puis la suppression de la clé.
 - Si les filtres par entrée (voir PERIMETRE_MVP.md §5) sont implémentés, `FilterDraft` change de forme : incrémenter `version` ou convertir les anciennes entrées à la lecture.

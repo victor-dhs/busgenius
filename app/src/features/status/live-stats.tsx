@@ -2,8 +2,9 @@ import { useTranslation } from "react-i18next";
 
 import type { Status } from "@/api";
 import { Badge } from "@/components/ui/badge";
-import { busStateBadge } from "@/lib/bus-state";
 import { formatCount } from "@/lib/format";
+
+import { busStateBadge } from "./bus-state";
 
 export function LiveStats({ status }: { status: Status | null }) {
   const { t } = useTranslation();

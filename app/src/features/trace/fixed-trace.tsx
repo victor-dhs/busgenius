@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { fixedView, type FixedEntry } from "../api";
-import { usePoll } from "../use-poll";
+import { fixedView, type FixedEntry } from "@/api";
+import { usePoll } from "@/hooks/use-poll";
 
 export function FixedTrace() {
   const [entries, setEntries] = useState<FixedEntry[]>([]);

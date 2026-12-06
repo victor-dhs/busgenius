@@ -5,14 +5,15 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { draftKey, type FilterDraft } from "@/lib/filter-draft";
+
+import { draftKey, type FilterDraft } from "./filter-draft";
 import {
   loadProfiles,
   removeProfile,
   saveProfiles,
   upsertProfile,
   type FilterProfile,
-} from "@/lib/filter-profiles";
+} from "./profile-storage";
 
 interface Props {
   draft: FilterDraft;

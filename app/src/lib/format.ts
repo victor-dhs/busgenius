@@ -6,7 +6,7 @@ export function formatBitrate(bitsPerSec: number): string {
   return `${bitsPerSec / 1000} kbit/s`;
 }
 
-const integer = new Intl.NumberFormat('en-US', {maximumFractionDigits: 0});
+const integer = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 /** Whole number with thousands separators: 9120.4 → "9,120". */
 export function formatCount(value: number): string {

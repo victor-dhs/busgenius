@@ -8,7 +8,7 @@ import {
   STORAGE_KEY,
   upsertProfile,
   type FilterProfile,
-} from "./filter-profiles";
+} from "./profile-storage";
 
 const profile = (name: string, mask = ""): FilterProfile => ({
   name,

@@ -2,15 +2,15 @@ import { Activity } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { sessionStatus, type Status } from "./api";
-import { Connection } from "./components/connection";
-import { Filters } from "./components/filters";
-import { FixedTrace } from "./components/fixed-trace";
-import { Fps } from "./components/fps";
-import { LiveStats } from "./components/live-stats";
-import { ScrollTrace } from "./components/scroll-trace";
-import { StatusLine } from "./components/status-line";
-import { usePoll } from "./use-poll";
+import { sessionStatus, type Status } from "@/api";
+import { Connection } from "@/features/connection/connection";
+import { Filters } from "@/features/filters/filters";
+import { Fps } from "@/features/status/fps";
+import { LiveStats } from "@/features/status/live-stats";
+import { StatusLine } from "@/features/status/status-line";
+import { FixedTrace } from "@/features/trace/fixed-trace";
+import { ScrollTrace } from "@/features/trace/scroll-trace";
+import { usePoll } from "@/hooks/use-poll";
 
 /**
  * Screen layout: top bar (connection), view rail, side panel (filters), main area (fixed view

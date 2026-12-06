@@ -99,6 +99,8 @@ pnpm tauri dev
 
 For performance checks use `pnpm tauri dev --release` (optimized Rust; the debug build is much slower).
 
+Front-end code in `app/src` is grouped by feature: `features/<name>` (connection, filters, status, trace) holds what only that feature uses, while `components/ui`, `hooks` and `lib` hold what is shared. Tests sit next to the file they test.
+
 Saved filters are kept in the app's local storage for now, so they stay on this machine and are not shared between `pnpm tauri dev` and the built app (see [ADR-0002](docs/adr/0002-filtres-enregistres.md), in French).
 
 The trace keeps the last 1 000 000 frames. Validation results and the manual checklist: [docs/bench/m2-app.md](docs/bench/m2-app.md) (in French).

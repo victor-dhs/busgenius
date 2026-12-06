@@ -1,8 +1,9 @@
 import { useRef, useState, type WheelEvent } from "react";
 
-import { traceTail, traceWindow, type TraceWindow } from "../api";
-import { clampStart, followWindow, scrollBy, VISIBLE_ROWS } from "../lib/window-position";
-import { usePoll } from "../use-poll";
+import { traceTail, traceWindow, type TraceWindow } from "@/api";
+import { usePoll } from "@/hooks/use-poll";
+
+import { clampStart, followWindow, scrollBy, VISIBLE_ROWS } from "./window-position";
 
 export function ScrollTrace() {
   const [win, setWin] = useState<TraceWindow | null>(null);

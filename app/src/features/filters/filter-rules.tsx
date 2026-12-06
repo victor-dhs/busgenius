@@ -4,8 +4,9 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatIdRange, parseIdRange, type IdRule } from "@/lib/id-rules";
 import { cn } from "@/lib/utils";
+
+import { formatIdRange, parseIdRange, type IdRule } from "./id-rules";
 
 interface Props {
   rules: IdRule[];

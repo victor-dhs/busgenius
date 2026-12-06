@@ -6,9 +6,10 @@ import { connect, disconnect, listInterfaces, type Interfaces, type Status } fro
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { usePoll } from "@/hooks/use-poll";
 import { formatBitrate } from "@/lib/format";
-import { effectiveInterface } from "@/lib/interface-selection";
-import { usePoll } from "@/use-poll";
+
+import { effectiveInterface } from "./interface-selection";
 
 const BITRATES = [125000, 250000, 500000, 1000000];
 
