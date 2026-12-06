@@ -59,7 +59,9 @@ export default function App() {
 
       <footer className="flex flex-wrap items-center gap-4 border-t bg-panel px-3 py-1 text-muted-foreground">
         <StatusLine status={status} />
-        <Fps />
+        <div className="ml-auto">
+          <Fps />
+        </div>
       </footer>
     </div>
   );

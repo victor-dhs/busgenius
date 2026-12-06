@@ -25,5 +25,18 @@
     "busOff": "Bus-off",
     "closed": "Closed",
     "unknown": "No bus state"
+  },
+  "statusBar": {
+    "connected": "CONNECTED",
+    "disconnected": "DISCONNECTED",
+    "adapterLost": "ADAPTER LOST",
+    "received": "received",
+    "lost": "lost",
+    "overruns": "overruns",
+    "driverErrors": "driver errors",
+    "errorFrames": "error frames",
+    "overwritten": "overwritten",
+    "ui": "UI",
+    "fps": "{{fps}} fps"
   }
 }
