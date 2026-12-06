@@ -6,6 +6,7 @@ import { Connection } from "./components/connection";
 import { Filters } from "./components/filters";
 import { FixedTrace } from "./components/fixed-trace";
 import { Fps } from "./components/fps";
+import { LiveStats } from "./components/live-stats";
 import { ScrollTrace } from "./components/scroll-trace";
 import { StatusLine } from "./components/status-line";
 import { usePoll } from "./use-poll";
@@ -31,6 +32,7 @@ export default function App() {
           state={status?.state ?? "disconnected"}
           onConnected={() => setSession((n) => n + 1)}
         />
+        <LiveStats status={status} />
       </header>
 
       <div className="flex min-h-0 flex-1">

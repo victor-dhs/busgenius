@@ -1,8 +1,13 @@
+import { Plug, Unplug } from "lucide-react";
 import { useState } from "react";
 
-import { connect, disconnect, listInterfaces, type Interfaces, type Status } from "../api";
-import { effectiveInterface } from "../lib/interface-selection";
-import { usePoll } from "../use-poll";
+import { connect, disconnect, listInterfaces, type Interfaces, type Status } from "@/api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { formatBitrate } from "@/lib/format";
+import { effectiveInterface } from "@/lib/interface-selection";
+import { usePoll } from "@/use-poll";
 
 const BITRATES = [125000, 250000, 500000, 1000000];
 
@@ -11,6 +16,7 @@ interface Props {
   onConnected: () => void;
 }
 
+/** Top bar controls: interface, bit rate, listen-only and connect / disconnect. */ 
 export function Connection({ state, onConnected }: Props) {
   const [list, setList] = useState<Interfaces>({ interfaces: [], message: null });
   const [selected, setSelected] = useState("");
@@ -28,6 +34,8 @@ export function Connection({ state, onConnected }: Props) {
 
   const current = effectiveInterface(selected, list.interfaces);
   const isVirtual = current === "virtual";
+  // Settings apply at connect time: they are locked while a session is open.
+  const locked = hasSession || busy || pending;
 
   const doConnect = async () => {
     setError("");
@@ -55,55 +63,88 @@ export function Connection({ state, onConnected }: Props) {
     }
   };
 
+  const notice = error ? `Error: ${error}` : list.message;
+
   return (
-    <fieldset>
-      <legend>Connection</legend>
-      <label>
-        Interface{" "}
-        <select value={current} onChange={(e) => setSelected(e.target.value)}>
+    <div className="flex flex-wrap items-center gap-3">
+      <label className="flex items-center gap-1.5 text-muted-foreground">
+        Interface
+        <NativeSelect
+          value={current}
+          onChange={(e) => setSelected(e.target.value)}
+          disabled={locked}
+          className="max-w-64 text-foreground"
+        >
           {list.interfaces.map((i) => (
             <option key={i.name} value={i.name} disabled={!i.available}>
-              {i.name} - {i.label}
+              {i.name} · {i.label}
               {i.available ? "" : " (unavailable)"}
             </option>
           ))}
-        </select>
-      </label>{" "}
-      <label>
-        Bitrate{" "}
-        <select value={bitrate} onChange={(e) => setBitrate(Number(e.target.value))}>
+        </NativeSelect>
+      </label>
+
+      <label className="flex items-center gap-1.5 text-muted-foreground">
+        Bitrate
+        <NativeSelect
+          value={bitrate}
+          onChange={(e) => setBitrate(Number(e.target.value))}
+          disabled={locked}
+          className="text-foreground"
+        >
           {BITRATES.map((b) => (
             <option key={b} value={b}>
-              {b}
+              {formatBitrate(b)}
             </option>
           ))}
-        </select>
-      </label>{" "}
-      <label>
+        </NativeSelect>
+      </label>
+
+      <label className="flex items-center gap-1.5 text-muted-foreground">
         <input
           type="checkbox"
           checked={listenOnly}
           onChange={(e) => setListenOnly(e.target.checked)}
-        />{" "}
+          disabled={locked}
+          className="size-3.5 accent-primary"
+        />
         Listen only
-      </label>{" "}
+      </label>
+
       {isVirtual && (
-        <label>
-          Generator rate (frames/s){" "}
-          <input value={virtualRate} onChange={(e) => setVirtualRate(e.target.value)} />
+        <label className="flex items-center gap-1.5 text-muted-foreground">
+          Generator (frames/s)
+          <Input
+            value={virtualRate}
+            onChange={(e) => setVirtualRate(e.target.value)}
+            disabled={locked}
+            inputMode="numeric"
+            className="w-20 font-mono text-foreground"
+          />
         </label>
-      )}{" "}
-      <button
-        onClick={() => void doConnect()}
-        disabled={busy || pending || hasSession || current === ""}
-      >
-        Connect
-      </button>{" "}
-      <button onClick={() => void doDisconnect()} disabled={busy || !hasSession}>
-        Disconnect
-      </button>
-      {list.message && <p>{list.message}</p>}
-      {error && <p>Error: {error}</p>}
-    </fieldset>
+      )}
+
+      {hasSession ? (
+        <Button variant="outline" onClick={() => void doDisconnect()} disabled={busy}>
+          <Unplug aria-hidden />
+          Disconnect
+        </Button>
+      ) : (
+        <Button onClick={() => void doConnect()} disabled={busy || pending || current === ""}>
+          <Plug aria-hidden />
+          Connect
+        </Button>
+      )}
+
+      {notice && (
+        <span
+          role={error ? "alert" : undefined}
+          title={notice}
+          className={`max-w-80 truncate ${error ? "text-destructive" : "text-warn"}`}
+        >
+          {notice}
+        </span>
+      )}
+    </div>
   );
 }
