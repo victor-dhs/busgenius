@@ -127,7 +127,9 @@
       "data": "Data",
       "period": "Period (ms)",
       "count": "Count",
-      "time": "Last (s)"
-    }
+      "age": "Age (s)",
+      "time": "Last frame (s)"
+    },
+    "highlight": "Highlight changes"
   }
 }

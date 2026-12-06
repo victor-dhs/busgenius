@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fixedView, type FixedEntry } from "@/api";
@@ -37,6 +37,18 @@ describe("FixedTrace", () => {
     render(<FixedTrace />);
     expect(await screen.findByText("2,000 ids")).toBeInTheDocument();
     expect(screen.getAllByRole("row").length).toBeLessThan(100);
+  });
+
+  it("highlights the bytes that changed, once asked to", async () => {
+    vi.mocked(fixedView)
+      .mockResolvedValueOnce([entry("100", { data: "00 11", count: 1 })])
+      .mockResolvedValue([entry("100", { data: "00 FF", count: 2 })]);
+    render(<FixedTrace />);
+    await screen.findByText("FF");
+    expect(screen.getByText("FF")).not.toHaveClass("text-warn");
+    fireEvent.click(screen.getByRole("switch", { name: "Highlight changes" }));
+    await waitFor(() => expect(screen.getByText("FF")).toHaveClass("text-warn"));
+    expect(screen.getByText("00")).not.toHaveClass("text-warn");
   });
 
   it("says when there is nothing to show", async () => {

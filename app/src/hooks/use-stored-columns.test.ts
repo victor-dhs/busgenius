@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { loadColumns, toggleColumn } from "./use-stored-columns";
+import { loadColumns, saveColumns, toggleColumn } from "./use-stored-columns";
 
 const ALL = ["a", "b", "c"] as const;
 
@@ -14,18 +14,24 @@ describe("toggleColumn", () => {
   });
 });
 
-describe("loadColumns", () => {
+describe("column storage", () => {
   beforeEach(() => localStorage.clear());
 
-  it("reads the saved columns in table order and drops unknown ones", () => {
-    localStorage.setItem("k", JSON.stringify(["c", "x", "a"]));
+  it("reads back the saved columns", () => {
+    saveColumns("k", ["a", "c"], ALL);
+    expect(loadColumns("k", ALL)).toEqual(["a", "c"]);
+  });
+  it("shows a column added to the table after the choice was saved", () => {
+    saveColumns("k", ["a"], ["a", "b"]);
     expect(loadColumns("k", ALL)).toEqual(["a", "c"]);
   });
   it("returns null when nothing usable is saved", () => {
     expect(loadColumns("k", ALL)).toBeNull();
-    localStorage.setItem("k", "[]");
+    localStorage.setItem("k", JSON.stringify({ hidden: ["a", "b", "c"] }));
     expect(loadColumns("k", ALL)).toBeNull();
     localStorage.setItem("k", "{oops");
+    expect(loadColumns("k", ALL)).toBeNull();
+    localStorage.setItem("k", JSON.stringify(["a"]));
     expect(loadColumns("k", ALL)).toBeNull();
   });
 });
