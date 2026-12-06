@@ -1,5 +1,6 @@
 import { Plug, Unplug } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { connect, disconnect, listInterfaces, type Interfaces, type Status } from "@/api";
 import { Button } from "@/components/ui/button";
@@ -16,8 +17,9 @@ interface Props {
   onConnected: () => void;
 }
 
-/** Top bar controls: interface, bit rate, listen-only and connect / disconnect. */ 
+/** Top bar controls: interface, bit rate, listen-only and connect / disconnect. */
 export function Connection({ state, onConnected }: Props) {
+  const { t } = useTranslation();
   const [list, setList] = useState<Interfaces>({ interfaces: [], message: null });
   const [selected, setSelected] = useState("");
   const [bitrate, setBitrate] = useState(250000);
@@ -63,12 +65,12 @@ export function Connection({ state, onConnected }: Props) {
     }
   };
 
-  const notice = error ? `Error: ${error}` : list.message;
+  const notice = error ? t("connection.error", { message: error }) : list.message;
 
   return (
     <div className="flex flex-wrap items-center gap-3">
       <label className="flex items-center gap-1.5 text-muted-foreground">
-        Interface
+        {t("connection.interface")}
         <NativeSelect
           value={current}
           onChange={(e) => setSelected(e.target.value)}
@@ -78,14 +80,14 @@ export function Connection({ state, onConnected }: Props) {
           {list.interfaces.map((i) => (
             <option key={i.name} value={i.name} disabled={!i.available}>
               {i.name} · {i.label}
-              {i.available ? "" : " (unavailable)"}
+              {i.available ? "" : ` ${t("connection.unavailable")}`}
             </option>
           ))}
         </NativeSelect>
       </label>
 
       <label className="flex items-center gap-1.5 text-muted-foreground">
-        Bitrate
+        {t("connection.bitrate")}
         <NativeSelect
           value={bitrate}
           onChange={(e) => setBitrate(Number(e.target.value))}
@@ -108,12 +110,12 @@ export function Connection({ state, onConnected }: Props) {
           disabled={locked}
           className="size-3.5 accent-primary"
         />
-        Listen only
+        {t("connection.listenOnly")}
       </label>
 
       {isVirtual && (
         <label className="flex items-center gap-1.5 text-muted-foreground">
-          Generator (frames/s)
+          {t("connection.generator")}
           <Input
             value={virtualRate}
             onChange={(e) => setVirtualRate(e.target.value)}
@@ -127,12 +129,12 @@ export function Connection({ state, onConnected }: Props) {
       {hasSession ? (
         <Button variant="outline" onClick={() => void doDisconnect()} disabled={busy}>
           <Unplug aria-hidden />
-          Disconnect
+          {t("connection.disconnect")}
         </Button>
       ) : (
         <Button onClick={() => void doConnect()} disabled={busy || pending || current === ""}>
           <Plug aria-hidden />
-          Connect
+          {t("connection.connect")}
         </Button>
       )}
 

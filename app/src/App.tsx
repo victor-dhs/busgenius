@@ -1,5 +1,6 @@
 import { Activity } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { sessionStatus, type Status } from "./api";
 import { Connection } from "./components/connection";
@@ -16,6 +17,7 @@ import { usePoll } from "./use-poll";
  * above the trace) and bottom status bar. Each area scrolls on its own; the window never does.
  */
 export default function App() {
+  const { t } = useTranslation();
   const [status, setStatus] = useState<Status | null>(null);
   // Bumped on each connect: remounts the trace, which returns to the live tail.
   const [session, setSession] = useState(0);
@@ -36,17 +38,20 @@ export default function App() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Views" className="w-12 shrink-0 border-r bg-panel" />
+        <nav aria-label={t("app.views")} className="w-12 shrink-0 border-r bg-panel" />
 
-        <aside aria-label="Filters" className="w-72 shrink-0 overflow-auto border-r bg-panel p-3">
+        <aside
+          aria-label={t("app.filters")}
+          className="w-72 shrink-0 overflow-auto border-r bg-panel p-3"
+        >
           <Filters />
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col">
-          <section aria-label="Fixed view" className="h-2/5 min-h-0 overflow-auto border-b">
+          <section aria-label={t("app.fixedView")} className="h-2/5 min-h-0 overflow-auto border-b">
             <FixedTrace />
           </section>
-          <section aria-label="Trace" className="min-h-0 flex-1 overflow-auto">
+          <section aria-label={t("app.trace")} className="min-h-0 flex-1 overflow-auto">
             <ScrollTrace key={session} />
           </section>
         </main>

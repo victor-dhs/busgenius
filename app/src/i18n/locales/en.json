@@ -1,0 +1,29 @@
+{
+  "app": {
+    "views": "Views",
+    "filters": "Filters",
+    "fixedView": "Fixed view",
+    "trace": "Trace"
+  },
+  "connection": {
+    "interface": "Interface",
+    "unavailable": "(unavailable)",
+    "bitrate": "Bitrate",
+    "listenOnly": "Listen only",
+    "generator": "Generator (frames/s)",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "error": "Error: {{message}}"
+  },
+  "liveStats": {
+    "framesPerSec": "Frames/s",
+    "adapterLost": "Adapter lost"
+  },
+  "busState": {
+    "errorActive": "Error active",
+    "errorPassive": "Error passive",
+    "busOff": "Bus-off",
+    "closed": "Closed",
+    "unknown": "No bus state"
+  }
+}
