@@ -51,7 +51,7 @@ export default function App() {
           <section aria-label={t("app.fixedView")} className="h-2/5 min-h-0 overflow-auto border-b">
             <FixedTrace />
           </section>
-          <section aria-label={t("app.trace")} className="min-h-0 flex-1 overflow-auto">
+          <section aria-label={t("app.trace")} className="min-h-0 flex-1 overflow-hidden">
             <ScrollTrace key={session} />
           </section>
         </main>

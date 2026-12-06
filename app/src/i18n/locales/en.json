@@ -81,5 +81,30 @@
     "deleteProfile": "Delete saved filter",
     "profileName": "Filter name",
     "save": "Save"
+  },
+  "trace": {
+    "live": "LIVE",
+    "paused": "PAUSED",
+    "pause": "Pause",
+    "resume": "Resume",
+    "position": "Position in the trace",
+    "positionValue": "{{start}} / {{max}}",
+    "overwritten_one": "{{formatted}} frame overwritten",
+    "overwritten_other": "{{formatted}} frames overwritten",
+    "empty": "No frames yet",
+    "columns": {
+      "ordinal": "#",
+      "time": "Time (s)",
+      "channel": "Channel",
+      "id": "ID",
+      "kind": "Type",
+      "dlc": "DLC",
+      "data": "Data",
+      "direction": "Dir"
+    },
+    "ordinalName": "# (frame number)"
+  },
+  "columns": {
+    "title": "Columns"
   }
 }

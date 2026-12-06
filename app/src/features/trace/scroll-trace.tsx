@@ -1,33 +1,90 @@
-import { useRef, useState, type WheelEvent } from "react";
+import { Pause, Play } from "lucide-react";
+import { useEffect, useRef, useState, type WheelEvent } from "react";
+import { useTranslation } from "react-i18next";
 
-import { traceTail, traceWindow, type TraceWindow } from "@/api";
+import { traceTail, traceWindow, type Row, type TraceWindow } from "@/api";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ColumnPicker } from "@/components/ui/column-picker";
 import { usePoll } from "@/hooks/use-poll";
+import { useStoredColumns } from "@/hooks/use-stored-columns";
+import { formatCount } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
-import { clampStart, followWindow, scrollBy, VISIBLE_ROWS } from "./window-position";
+import {
+  clampStart,
+  DEFAULT_ROWS,
+  followWindow,
+  ROW_HEIGHT,
+  rowsForHeight,
+  scrollBy,
+  wheelRows,
+} from "./window-position";
+
+const COLUMNS = ["ordinal", "time", "channel", "direction", "id", "kind", "dlc", "data"] as const;
+type Column = (typeof COLUMNS)[number];
+
+const RIGHT_ALIGNED: Column[] = ["ordinal", "time", "dlc"];
+
+/** What each column shows of a row, and how. */
+const CELLS: Record<Column, (row: Row) => { text: string | number; className?: string }> = {
+  ordinal: (r) => ({ text: r.ordinal, className: "text-muted-foreground" }),
+  time: (r) => ({ text: r.time }),
+  channel: (r) => ({ text: r.interface, className: "text-muted-foreground" }),
+  direction: (r) => ({ text: r.direction, className: r.direction === "Tx" ? "text-primary" : "" }),
+  id: (r) => ({ text: r.id, className: "font-semibold" }),
+  kind: (r) => ({ text: r.kind }),
+  dlc: (r) => ({ text: r.dlc }),
+  data: (r) => ({ text: r.data, className: "tracking-wide" }),
+};
+
+const ROW_TONE: Record<string, string> = { ERR: "text-destructive", RTR: "text-remote" };
+
+/** Number of rows that fit in the element, followed as it is resized. */
+function useFittingRows() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [rows, setRows] = useState(DEFAULT_ROWS);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) =>
+      setRows(rowsForHeight(entry.contentRect.height)),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, rows };
+}
 
 export function ScrollTrace() {
+  const { t } = useTranslation();
+  const { ref, rows: visible } = useFittingRows();
+  const [columns, toggleColumn] = useStoredColumns("busgenius.traceColumns", COLUMNS);
+  // Every column but the widest one is as narrow as its content; that one takes the rest.
+  const fill = columns.includes("data") ? "data" : columns[columns.length - 1];
   const [win, setWin] = useState<TraceWindow | null>(null);
   const [paused, setPaused] = useState(false);
   const [start, setStart] = useState(0);
   const [overwritten, setOverwritten] = useState(0);
   const generation = useRef(0);
+  const wheelRest = useRef(0);
 
-  usePoll(() => traceTail(VISIBLE_ROWS), setWin, 33, !paused);
+  usePoll(() => traceTail(visible), setWin, 33, !paused);
 
   const onWindow = (next: TraceWindow) => {
     setWin(next);
     if (next.filterGeneration !== generation.current) {
       generation.current = next.filterGeneration;
-      setStart(clampStart(next.endOrdinal, next.firstOrdinal, next.endOrdinal, VISIBLE_ROWS));
+      setStart(clampStart(next.endOrdinal, next.firstOrdinal, next.endOrdinal, visible));
       setOverwritten(0);
       return;
     }
-    const followed = followWindow(start, next.firstOrdinal, next.endOrdinal, VISIBLE_ROWS);
+    const followed = followWindow(start, next.firstOrdinal, next.endOrdinal, visible);
     setStart(followed.start);
     if (followed.overwritten > 0) setOverwritten((n) => n + followed.overwritten);
   };
-  // The window is refreshed at once when `start` changes, then every 500 ms.
-  usePoll(() => traceWindow(start, VISIBLE_ROWS), onWindow, 500, paused, start);
+  // The window is refreshed at once when `start` or the height changes, then every 500 ms.
+  usePoll(() => traceWindow(start, visible), onWindow, 500, paused, `${start}/${visible}`);
 
   const pause = () => {
     if (!win) return;
@@ -37,73 +94,154 @@ export function ScrollTrace() {
     setPaused(true);
   };
 
+  const resume = () => {
+    setPaused(false);
+    setOverwritten(0);
+  };
+
   const first = win?.firstOrdinal ?? 0;
   const end = win?.endOrdinal ?? 0;
-  const max = Math.max(first, end - VISIBLE_ROWS);
+  const max = Math.max(first, end - visible);
+  const position = clampStart(start, first, end, visible);
+  const positionLabel = (value: number) =>
+    t("trace.positionValue", { start: formatCount(value), max: formatCount(max) });
 
+  // Scrolling up pauses on the frames shown; scrolling down past the last frame goes live again.
   const onWheel = (e: WheelEvent) => {
-    if (!paused) return;
-    const delta = e.deltaY > 0 ? 3 : -3;
-    setStart((s) => scrollBy(s, delta, first, end, VISIBLE_ROWS));
+    if (!win) return;
+    const { rows, rest } = wheelRows(wheelRest.current, e.deltaY, e.deltaMode);
+    wheelRest.current = rest;
+    if (rows === 0) return;
+    if (!paused) {
+      if (rows > 0) return;
+      pause();
+      setStart(scrollBy(win.startOrdinal, rows, first, end, visible));
+      return;
+    }
+    if (rows > 0 && position >= max) {
+      wheelRest.current = 0;
+      resume();
+      return;
+    }
+    setStart(scrollBy(position, rows, first, end, visible));
   };
 
   return (
-    <section onWheel={onWheel}>
-      <h2>Trace</h2>
-      {paused ? (
-        <button
-          onClick={() => {
-            setPaused(false);
-            setOverwritten(0);
-          }}
-        >
-          Resume
-        </button>
-      ) : (
-        <button onClick={pause}>Pause</button>
-      )}
-      {paused && (
-        <>
-          {" "}
-          <input
-            type="range"
-            min={first}
-            max={max}
-            value={clampStart(start, first, end, VISIBLE_ROWS)}
-            onChange={(e) => setStart(Number(e.target.value))}
-          />{" "}
-          {start} / {max}
-          {overwritten > 0 && ` - ${overwritten} frames overwritten`}
-        </>
-      )}
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>time</th>
-            <th>interface</th>
-            <th>id</th>
-            <th>kind</th>
-            <th>dlc</th>
-            <th>data</th>
-            <th>dir</th>
-          </tr>
-        </thead>
-        <tbody>
-          {win?.rows.map((r) => (
-            <tr key={r.ordinal}>
-              <td>{r.ordinal}</td>
-              <td>{r.time}</td>
-              <td>{r.interface}</td>
-              <td>{r.id}</td>
-              <td>{r.kind}</td>
-              <td>{r.dlc}</td>
-              <td>{r.data}</td>
-              <td>{r.direction}</td>
+    <div className="flex h-full flex-col">
+      <div className="flex h-9 shrink-0 items-center gap-3 border-b px-3">
+        {paused ? (
+          <Badge tone="warn" dot>
+            {t("trace.paused")}
+          </Badge>
+        ) : (
+          <Badge tone="ok" dot>
+            {t("trace.live")}
+          </Badge>
+        )}
+        {paused ? (
+          <Button variant="outline" size="sm" onClick={resume}>
+            <Play aria-hidden />
+            {t("trace.resume")}
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" onClick={pause} disabled={!win}>
+            <Pause aria-hidden />
+            {t("trace.pause")}
+          </Button>
+        )}
+        {paused && (
+          <>
+            <input
+              type="range"
+              aria-label={t("trace.position")}
+              min={first}
+              max={max}
+              value={position}
+              onChange={(e) => setStart(Number(e.target.value))}
+              className="min-w-0 flex-1 accent-primary"
+            />
+            {/* As wide as its longest value, so that the slider does not move while scrolling. */}
+            <span
+              className="whitespace-nowrap text-right font-mono text-muted-foreground"
+              style={{ minWidth: `${positionLabel(max).length}ch` }}
+            >
+              {positionLabel(position)}
+            </span>
+            {overwritten > 0 && (
+              <span className="whitespace-nowrap text-warn">
+                {t("trace.overwritten", {
+                  count: overwritten,
+                  formatted: formatCount(overwritten),
+                })}
+              </span>
+            )}
+          </>
+        )}
+        <ColumnPicker
+          className="ml-auto"
+          columns={COLUMNS.map((c) => ({
+            key: c,
+            label: c === "ordinal" ? t("trace.ordinalName") : t(`trace.columns.${c}`),
+          }))}
+          visible={columns}
+          onToggle={toggleColumn}
+        />
+      </div>
+
+      <div ref={ref} onWheel={onWheel} className="min-h-0 flex-1 overflow-hidden">
+        <table className="w-full border-collapse font-mono text-xs">
+          <thead className="bg-panel text-left text-muted-foreground">
+            <tr style={{ height: ROW_HEIGHT }} className="border-b">
+              {columns.map((c) => (
+                <th
+                  key={c}
+                  className={cn(
+                    "px-3 font-medium",
+                    c !== fill && "w-px",
+                    RIGHT_ALIGNED.includes(c) && "text-right",
+                  )}
+                >
+                  {t(`trace.columns.${c}`)}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+          </thead>
+          <tbody className="tabular">
+            {win?.rows.map((r) => (
+              <TraceRow key={r.ordinal} row={r} columns={columns} />
+            ))}
+          </tbody>
+        </table>
+        {win !== null && win.rows.length === 0 && (
+          <p className="p-3 text-center text-muted-foreground">{t("trace.empty")}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TraceRow({ row, columns }: { row: Row; columns: Column[] }) {
+  return (
+    <tr
+      style={{ height: ROW_HEIGHT }}
+      className={cn(
+        "whitespace-nowrap border-b border-border/40 hover:bg-secondary",
+        // Striped by ordinal, so that a row keeps its shade while the trace scrolls.
+        row.ordinal % 2 === 1 && "bg-muted/40",
+        ROW_TONE[row.kind],
+      )}
+    >
+      {columns.map((c) => {
+        const cell = CELLS[c](row);
+        return (
+          <td
+            key={c}
+            className={cn("px-3", RIGHT_ALIGNED.includes(c) && "text-right", cell.className)}
+          >
+            {cell.text}
+          </td>
+        );
+      })}
+    </tr>
   );
 }
