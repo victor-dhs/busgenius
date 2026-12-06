@@ -114,5 +114,20 @@
   },
   "columns": {
     "title": "Columns"
+  },
+  "fixed": {
+    "ids_one": "{{formatted}} id",
+    "ids_other": "{{formatted}} ids",
+    "empty": "No frames yet",
+    "columns": {
+      "channel": "Channel",
+      "id": "ID",
+      "kind": "Type",
+      "dlc": "DLC",
+      "data": "Data",
+      "period": "Period (ms)",
+      "count": "Count",
+      "time": "Last (s)"
+    }
   }
 }

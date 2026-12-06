@@ -44,7 +44,7 @@ export function SplitView({ layout, onRatioChange, top, bottom, topLabel, bottom
         aria-label={topLabel}
         hidden={mode === "trace"}
         style={mode === "both" ? { height: `${ratio * 100}%` } : undefined}
-        className={cn("min-h-0 overflow-auto", mode === "fixed" && "flex-1")}
+        className={cn("min-h-0 overflow-hidden", mode === "fixed" && "flex-1")}
       >
         {top}
       </section>

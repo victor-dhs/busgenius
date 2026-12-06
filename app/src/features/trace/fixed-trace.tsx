@@ -1,43 +1,129 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { fixedView, type FixedEntry } from "@/api";
+import { ColumnPicker } from "@/components/ui/column-picker";
 import { usePoll } from "@/hooks/use-poll";
+import { useStoredColumns } from "@/hooks/use-stored-columns";
+import { formatCount } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
+import { rowClass } from "./row-style";
+import { visibleRange } from "./virtual-rows";
+import { ROW_HEIGHT } from "./window-position";
+
+const COLUMNS = ["channel", "id", "kind", "dlc", "data", "period", "count", "time"] as const;
+type Column = (typeof COLUMNS)[number];
+
+const RIGHT_ALIGNED: Column[] = ["dlc", "period", "count", "time"];
+
+const CELLS: Record<Column, (e: FixedEntry) => { text: string | number; className?: string }> = {
+  channel: (e) => ({ text: e.interface, className: "text-muted-foreground" }),
+  id: (e) => ({ text: e.id, className: "font-semibold" }),
+  kind: (e) => ({ text: e.kind }),
+  dlc: (e) => ({ text: e.dlc }),
+  data: (e) => ({ text: e.data, className: "tracking-wide" }),
+  period: (e) => ({ text: e.periodMs === null ? "" : e.periodMs.toFixed(1) }),
+  count: (e) => ({ text: formatCount(e.count), className: "text-muted-foreground" }),
+  time: (e) => ({ text: e.time }),
+};
+
+const entryKey = (e: FixedEntry) => `${e.interface}/${e.id}/${e.kind}`;
+
+/** Scroll position and height of a scrolling element, followed as it changes. */
+function useViewport() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const onScroll = () => setScrollTop(ref.current?.scrollTop ?? 0);
+  return { ref, scrollTop, height, onScroll };
+}
+
+/** One line per id with its last frame, period and count. Only the rows in view are drawn. */
 export function FixedTrace() {
+  const { t } = useTranslation();
   const [entries, setEntries] = useState<FixedEntry[]>([]);
+  const [columns, toggleColumn] = useStoredColumns("busgenius.fixedColumns", COLUMNS);
+  const { ref, scrollTop, height, onScroll } = useViewport();
   usePoll(fixedView, setEntries, 100);
 
+  const fill = columns.includes("data") ? "data" : columns[columns.length - 1];
+  // Until the height is known (and in tests), draw a screenful.
+  const { start, end } = visibleRange(scrollTop, height || 800, entries.length, ROW_HEIGHT);
+
   return (
-    <section>
-      <h2>Fixed trace</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>interface</th>
-            <th>id</th>
-            <th>kind</th>
-            <th>dlc</th>
-            <th>data</th>
-            <th>count</th>
-            <th>period ms</th>
-            <th>time</th>
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map((e) => (
-            <tr key={`${e.interface}/${e.id}/${e.kind}`}>
-              <td>{e.interface}</td>
-              <td>{e.id}</td>
-              <td>{e.kind}</td>
-              <td>{e.dlc}</td>
-              <td>{e.data}</td>
-              <td>{e.count}</td>
-              <td>{e.periodMs === null ? "" : e.periodMs.toFixed(1)}</td>
-              <td>{e.time}</td>
+    <div className="flex h-full flex-col">
+      <div className="flex h-9 shrink-0 items-center gap-3 border-b px-3">
+        <span className="text-muted-foreground">
+          {t("fixed.ids", { count: entries.length, formatted: formatCount(entries.length) })}
+        </span>
+        <ColumnPicker
+          className="ml-auto"
+          columns={COLUMNS.map((c) => ({ key: c, label: t(`fixed.columns.${c}`) }))}
+          visible={columns}
+          onToggle={toggleColumn}
+        />
+      </div>
+
+      <div ref={ref} onScroll={onScroll} className="min-h-0 flex-1 overflow-auto">
+        <table className="w-full border-collapse font-mono text-xs">
+          <thead className="sticky top-0 z-10 bg-panel text-left text-muted-foreground">
+            <tr style={{ height: ROW_HEIGHT }} className="border-b">
+              {columns.map((c) => (
+                <th
+                  key={c}
+                  className={cn(
+                    "px-3 font-medium",
+                    c !== fill && "w-px",
+                    RIGHT_ALIGNED.includes(c) && "text-right",
+                  )}
+                >
+                  {t(`fixed.columns.${c}`)}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+          </thead>
+          <tbody className="tabular">
+            {start > 0 && <tr aria-hidden style={{ height: start * ROW_HEIGHT }} />}
+            {entries.slice(start, end).map((e, i) => (
+              <tr
+                key={entryKey(e)}
+                style={{ height: ROW_HEIGHT }}
+                className={rowClass(e.kind, start + i)}
+              >
+                {columns.map((c) => {
+                  const cell = CELLS[c](e);
+                  return (
+                    <td
+                      key={c}
+                      className={cn(
+                        "px-3",
+                        RIGHT_ALIGNED.includes(c) && "text-right",
+                        cell.className,
+                      )}
+                    >
+                      {cell.text}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            {end < entries.length && (
+              <tr aria-hidden style={{ height: (entries.length - end) * ROW_HEIGHT }} />
+            )}
+          </tbody>
+        </table>
+        {entries.length === 0 && (
+          <p className="p-3 text-center text-muted-foreground">{t("fixed.empty")}</p>
+        )}
+      </div>
+    </div>
   );
 }

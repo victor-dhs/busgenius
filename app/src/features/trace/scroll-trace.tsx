@@ -11,6 +11,7 @@ import { useStoredColumns } from "@/hooks/use-stored-columns";
 import { formatCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+import { rowClass } from "./row-style";
 import {
   clampStart,
   DEFAULT_ROWS,
@@ -37,8 +38,6 @@ const CELLS: Record<Column, (row: Row) => { text: string | number; className?: s
   dlc: (r) => ({ text: r.dlc }),
   data: (r) => ({ text: r.data, className: "tracking-wide" }),
 };
-
-const ROW_TONE: Record<string, string> = { ERR: "text-destructive", RTR: "text-remote" };
 
 /** Number of rows that fit in the element, followed as it is resized. */
 function useFittingRows() {
@@ -224,12 +223,8 @@ function TraceRow({ row, columns }: { row: Row; columns: Column[] }) {
   return (
     <tr
       style={{ height: ROW_HEIGHT }}
-      className={cn(
-        "whitespace-nowrap border-b border-border/40 hover:bg-secondary",
-        // Striped by ordinal, so that a row keeps its shade while the trace scrolls.
-        row.ordinal % 2 === 1 && "bg-muted/40",
-        ROW_TONE[row.kind],
-      )}
+      // Striped by ordinal, so that a row keeps its shade while the trace scrolls.
+      className={rowClass(row.kind, row.ordinal)}
     >
       {columns.map((c) => {
         const cell = CELLS[c](row);
