@@ -1,9 +1,4 @@
 {
-  "app": {
-    "filters": "Filters",
-    "fixedView": "Fixed view",
-    "trace": "Trace"
-  },
   "connection": {
     "interface": "Interface",
     "unavailable": "(unavailable)",
@@ -103,14 +98,6 @@
     },
     "ordinalName": "# (frame number)"
   },
-  "layout": {
-    "label": "Views shown",
-    "fixed": "Fixed view only",
-    "both": "Fixed view and trace",
-    "trace": "Trace only",
-    "separator": "Resize the fixed view and the trace",
-    "separatorHint": "Drag to resize, double-click to reset"
-  },
   "columns": {
     "title": "Columns"
   },
@@ -135,5 +122,18 @@
     "highlight": "Highlight changes",
     "search": "Search id or data",
     "sortHint": "Sort: ascending, descending, then off"
+  },
+  "panels": {
+    "filters": "Filters",
+    "fixed": "Fixed view",
+    "trace": "Trace"
+  },
+  "workspace": {
+    "addPanel": "Panel",
+    "addPanelHint": "Add a view, or bring an open one to the front",
+    "open": "open",
+    "reset": "Reset layout",
+    "emptyTitle": "No panel open",
+    "emptyHint": "Open a view below or with the + Panel button at the top right. Drag a panel by its tab to move it."
   }
 }
