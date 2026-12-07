@@ -3,7 +3,7 @@
 | Champ | Valeur |
 |---|---|
 | Statut | Accepté |
-| Date | 2026-12-06 |
+| Date | 2026-12-06 (complété le 2026-12-07 : autres préférences d'interface) |
 
 ## Contexte
 
@@ -46,6 +46,17 @@ Le code est dans `app/src/features/filters/profile-storage.ts` (`loadProfiles`, 
 - Toute modification de structure incompatible incrémente `version`.
 - La liste est triée par nom ; enregistrer sous un nom existant remplace l'entrée.
 
+### Autres préférences d'interface
+
+Les autres réglages de l'interface suivent la même règle (stockage local en attendant F-SES-01, lecture défensive qui revient à la valeur par défaut) :
+
+| Clé | Contenu | Code |
+|---|---|---|
+| `busgenius.layout` | `{ "version": 1, "mode": "both" \| "fixed" \| "trace", "ratio": 0.4 }` : vues affichées et part de la hauteur donnée à la vue fixe | `app/src/features/layout/layout.ts` |
+| `busgenius.traceColumns`, `busgenius.fixedColumns` | `{ "hidden": ["kind"] }` : colonnes **masquées** (une colonne ajoutée plus tard apparaît donc d'elle-même) | `app/src/hooks/use-stored-columns.ts` |
+| `busgenius.fixedSort` | `{ "column": "id", "descending": false }` ou `null` : tri de la vue fixe | `app/src/features/trace/fixed-sort.ts` (`parseSort`) |
+| `busgenius.highlightChanges` | `true` / `false` : surlignage des octets qui changent dans la vue fixe | `app/src/hooks/use-stored-flag.ts` |
+
 ## Emplacement sur disque
 
 Le `localStorage` est géré par le moteur du WebView, pas par l'application. Sous Windows (WebView2) :
@@ -62,7 +73,7 @@ Le stockage dépend de l'origine de la page : `pnpm tauri dev` sert l'interface 
 
 - Aucune commande Rust à ajouter : la fonctionnalité est livrable tout de suite et testée côté front (`profile-storage.test.ts`, `filters.test.tsx`).
 - Les filtres sont liés à une machine et à un utilisateur Windows : pas de partage entre postes, pas de versionnement dans git, perdus si le profil WebView est effacé.
-- À la création du fichier de session (F-SES-01), les filtres enregistrés y migreront. Prévoir une reprise unique du contenu de `busgenius.filterProfiles` vers la session, puis la suppression de la clé.
+- À la création du fichier de session (F-SES-01), les filtres enregistrés et les préférences ci-dessus y migreront. Prévoir une reprise unique des clés `busgenius.*` vers la session, puis leur suppression.
 - Si les filtres par entrée (voir PERIMETRE_MVP.md §5) sont implémentés, `FilterDraft` change de forme : incrémenter `version` ou convertir les anciennes entrées à la lecture.
 
 ## Alternatives écartées

@@ -1,6 +1,5 @@
 {
   "app": {
-    "views": "Views",
     "filters": "Filters",
     "fixedView": "Fixed view",
     "trace": "Trace"

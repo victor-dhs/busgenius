@@ -16,8 +16,8 @@ import { ScrollTrace } from "@/features/trace/scroll-trace";
 import { usePoll } from "@/hooks/use-poll";
 
 /**
- * Screen layout: top bar (connection), view rail, side panel (filters), main area (fixed view
- * above the trace, resizable) and bottom status bar. Each area scrolls on its own; the window never does.
+ * Screen layout: top bar (connection), side panel (filters), main area (fixed view above the
+ * trace, resizable) and bottom status bar. Each area scrolls on its own; the window never does.
  */
 export default function App() {
   const { t } = useTranslation();
@@ -45,8 +45,6 @@ export default function App() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <nav aria-label={t("app.views")} className="w-12 shrink-0 border-r bg-panel" />
-
         <aside
           aria-label={t("app.filters")}
           className="w-72 shrink-0 overflow-auto border-r bg-panel p-3"
