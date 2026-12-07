@@ -124,9 +124,21 @@
     "sortHint": "Sort: ascending, descending, then off"
   },
   "panels": {
-    "filters": "Filters",
-    "fixed": "Fixed view",
-    "trace": "Trace"
+    "trace": {
+      "title": "Trace",
+      "description": "Every frame as it arrives, with pause and scroll back through the history"
+    },
+    "fixed": {
+      "title": "Fixed view",
+      "description": "One line per id with its latest data, period and count"
+    },
+    "filters": {
+      "title": "Filters",
+      "description": "Choose which frames the trace and the fixed view show"
+    }
+  },
+  "panelThemes": {
+    "traffic": "Bus traffic"
   },
   "workspace": {
     "addPanel": "Panel",
@@ -134,6 +146,36 @@
     "open": "open",
     "reset": "Reset layout",
     "emptyTitle": "No panel open",
-    "emptyHint": "Open a view below or with the + Panel button at the top right. Drag a panel by its tab to move it."
+    "emptyHint": "Open a view below or with the + Panel button at the top right. Drag a panel by its tab to move it.",
+    "keys": {
+      "title": "Keyboard",
+      "tabs": "Next or previous tab",
+      "panels": "Next or previous panel",
+      "menu": "Move in this menu"
+    }
+  },
+  "dock": {
+    "panelOpened": "{{title}} opened",
+    "panelClosed": "{{title}} closed",
+    "groupMaximized": "{{title}} maximized",
+    "groupRestored": "{{title}} restored",
+    "groupFloated": "{{title}} floated",
+    "groupDocked": "{{title}} docked",
+    "groupPoppedOut": "{{title}} opened in a new window",
+    "closeTab": "Close {{title}}",
+    "closeTabPlain": "Close",
+    "movePickTarget": "Moving {{source}}. Target {{target}}, {{current}} of {{total}}. Enter to choose where, Escape to cancel.",
+    "movePickEdge": "Drop {{where}}. Arrows to change, Enter to confirm, Escape to go back.",
+    "moveCommitted": "{{source}} moved {{where}}.",
+    "moveCancelled": "Move cancelled.",
+    "moveNotAllowed": "That move is not allowed.",
+    "moveFloated": "{{source}} floated.",
+    "where": {
+      "top": "above {{target}}",
+      "bottom": "below {{target}}",
+      "left": "left of {{target}}",
+      "right": "right of {{target}}",
+      "center": "as a tab of {{target}}"
+    }
   }
 }

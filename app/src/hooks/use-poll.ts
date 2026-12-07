@@ -1,8 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
+
+import { PanelVisibleContext } from "./panel-visibility";
 
 /**
  * Calls `fn` immediately then every `intervalMs` while `enabled`, with at most one call in
  * flight. Changing `key` restarts the poll (and calls at once). Timers are cleared on unmount.
+ * Inside a hidden panel (PanelVisibleContext) the poll stops, and resumes at once when shown.
  */
 export function usePoll<T>(
   fn: () => Promise<T>,
@@ -11,13 +14,15 @@ export function usePoll<T>(
   enabled = true,
   key: unknown = null,
 ) {
+  const visible = useContext(PanelVisibleContext);
+  const active = enabled && visible;
   const latest = useRef({ fn, onResult });
   useEffect(() => {
     latest.current = { fn, onResult };
   });
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!active) return;
     let cancelled = false;
     let inFlight = false;
     const poll = async () => {
@@ -38,5 +43,5 @@ export function usePoll<T>(
       cancelled = true;
       clearInterval(timer);
     };
-  }, [intervalMs, enabled, key]);
+  }, [intervalMs, active, key]);
 }

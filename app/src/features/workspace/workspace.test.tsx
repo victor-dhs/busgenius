@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { DockviewReact, type DockviewApi } from "dockview-react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { applyDefaultLayout } from "./default-layout";
 import { PANEL_COMPONENTS } from "./panels";
@@ -11,6 +11,9 @@ vi.mock("./panel-views", () => ({
   FixedPanel: () => <p>fixed content</p>,
   TracePanel: () => <p>trace content</p>,
 }));
+
+// The workspace keeps its layout in local storage: each test starts afresh.
+beforeEach(() => localStorage.clear());
 
 // jsdom has no ResizeObserver, which dockview needs to size its grid.
 beforeAll(() => {
@@ -33,6 +36,11 @@ describe("Workspace", () => {
     expect(screen.getByText("filters content")).toBeInTheDocument();
     expect(screen.getByText("fixed content")).toBeInTheDocument();
     expect(screen.getByText("trace content")).toBeInTheDocument();
+  });
+
+  it("names the close buttons through the app's translations", async () => {
+    render(<Workspace session={0} />);
+    expect(await screen.findByRole("button", { name: "Close Trace" })).toBeInTheDocument();
   });
 });
 

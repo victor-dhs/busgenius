@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 
 import { applyDefaultLayout } from "./default-layout";
 import { openPanel } from "./panel-actions";
-import { PANEL_ICONS, PANEL_IDS, PANEL_TITLES } from "./panels";
+import { PANEL_IDS, PANELS } from "./panels";
 
 /** Shown when every panel is closed: says how to get views back, and offers them directly. */
 export function EmptyWorkspace({ containerApi: api }: IWatermarkPanelProps) {
@@ -20,15 +20,16 @@ export function EmptyWorkspace({ containerApi: api }: IWatermarkPanelProps) {
       </div>
       <div className="flex flex-wrap justify-center gap-2">
         {PANEL_IDS.map((id) => {
-          const Icon = PANEL_ICONS[id];
+          const Icon = PANELS[id].icon;
           return (
             <Button
               key={id}
               variant="secondary"
-              onClick={() => openPanel(api, id, t(PANEL_TITLES[id]))}
+              title={t(PANELS[id].description)}
+              onClick={() => openPanel(api, id, t(PANELS[id].title))}
             >
               <Icon aria-hidden />
-              {t(PANEL_TITLES[id])}
+              {t(PANELS[id].title)}
             </Button>
           );
         })}
@@ -36,7 +37,7 @@ export function EmptyWorkspace({ containerApi: api }: IWatermarkPanelProps) {
       <Button
         variant="ghost"
         size="sm"
-        onClick={() => applyDefaultLayout(api, (id) => t(PANEL_TITLES[id]))}
+        onClick={() => applyDefaultLayout(api, (id) => t(PANELS[id].title))}
       >
         <RotateCcw aria-hidden />
         {t("workspace.reset")}
