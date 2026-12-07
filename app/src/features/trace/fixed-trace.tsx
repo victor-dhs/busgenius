@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Search } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { fixedView, type FixedEntry } from "@/api";
 import { ColumnPicker } from "@/components/ui/column-picker";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { usePoll } from "@/hooks/use-poll";
 import { useStoredColumns } from "@/hooks/use-stored-columns";
 import { useStoredFlag } from "@/hooks/use-stored-flag";
+import { useStoredState } from "@/hooks/use-stored-state";
 import { formatCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -18,12 +21,21 @@ import {
   track,
   type Activity,
 } from "./fixed-activity";
+import {
+  FIXED_COLUMNS,
+  matchesSearch,
+  nextSort,
+  parseSort,
+  sortEntries,
+  type FixedColumn,
+  type Sort,
+} from "./fixed-sort";
 import { rowClass } from "./row-style";
 import { visibleRange } from "./virtual-rows";
 import { ROW_HEIGHT } from "./window-position";
 
-const COLUMNS = ["channel", "id", "kind", "dlc", "data", "period", "count", "age", "time"] as const;
-type Column = (typeof COLUMNS)[number];
+const COLUMNS = FIXED_COLUMNS;
+type Column = FixedColumn;
 
 const RIGHT_ALIGNED: Column[] = ["dlc", "period", "count", "age", "time"];
 
@@ -123,6 +135,8 @@ export function FixedTrace() {
     HIDDEN_BY_DEFAULT,
   );
   const [highlight, setHighlight] = useStoredFlag("busgenius.highlightChanges", false);
+  const [sort, setSort] = useStoredState<Sort | null>("busgenius.fixedSort", null, parseSort);
+  const [query, setQuery] = useState("");
   const { ref, scrollTop, height, onScroll } = useViewport();
   usePoll(
     fixedView,
@@ -133,16 +147,40 @@ export function FixedTrace() {
     100,
   );
 
+  const shown = useMemo(
+    () => sortEntries(query ? entries.filter((e) => matchesSearch(e, query)) : entries, sort),
+    [entries, query, sort],
+  );
   const latest = latestTime(entries);
   const fill = columns.includes("data") ? "data" : columns[columns.length - 1];
   // Until the height is known (and in tests), draw a screenful.
-  const { start, end } = visibleRange(scrollTop, height || 800, entries.length, ROW_HEIGHT);
+  const { start, end } = visibleRange(scrollTop, height || 800, shown.length, ROW_HEIGHT);
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-9 shrink-0 items-center gap-3 border-b px-3">
-        <span className="text-muted-foreground">
-          {t("fixed.ids", { count: entries.length, formatted: formatCount(entries.length) })}
+        <label className="relative w-44">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("fixed.search")}
+            aria-label={t("fixed.search")}
+            className="pl-7 font-mono"
+          />
+        </label>
+        <span className="whitespace-nowrap text-muted-foreground">
+          {query
+            ? t("fixed.idsFound", {
+                count: entries.length,
+                shown: formatCount(shown.length),
+                formatted: formatCount(entries.length),
+              })
+            : t("fixed.ids", { count: entries.length, formatted: formatCount(entries.length) })}
         </span>
         <label className="ml-auto flex items-center gap-2 text-muted-foreground">
           {t("fixed.highlight")}
@@ -159,23 +197,42 @@ export function FixedTrace() {
         <table className="w-full border-collapse font-mono text-xs">
           <thead className="sticky top-0 z-10 bg-panel text-left text-muted-foreground">
             <tr style={{ height: ROW_HEIGHT }} className="border-b">
-              {columns.map((c) => (
-                <th
-                  key={c}
-                  className={cn(
-                    "px-3 font-medium",
-                    c !== fill && "w-px",
-                    RIGHT_ALIGNED.includes(c) && "text-right",
-                  )}
-                >
-                  {t(`fixed.columns.${c}`)}
-                </th>
-              ))}
+              {columns.map((c) => {
+                const sorted = sort?.column === c ? sort : null;
+                return (
+                  <th
+                    key={c}
+                    aria-sort={
+                      sorted ? (sorted.descending ? "descending" : "ascending") : undefined
+                    }
+                    className={cn("px-3 font-medium", c !== fill && "w-px")}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSort(nextSort(sort, c))}
+                      title={t("fixed.sortHint")}
+                      className={cn(
+                        "inline-flex w-full items-center gap-1 whitespace-nowrap hover:text-foreground",
+                        RIGHT_ALIGNED.includes(c) && "flex-row-reverse",
+                        sorted && "text-foreground",
+                      )}
+                    >
+                      {t(`fixed.columns.${c}`)}
+                      {sorted &&
+                        (sorted.descending ? (
+                          <ArrowDown aria-hidden className="size-3" />
+                        ) : (
+                          <ArrowUp aria-hidden className="size-3" />
+                        ))}
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody className="tabular">
             {start > 0 && <tr aria-hidden style={{ height: start * ROW_HEIGHT }} />}
-            {entries.slice(start, end).map((e, i) => {
+            {shown.slice(start, end).map((e, i) => {
               const key = entryKey(e);
               const seen = activity.get(key);
               const bytes = () => (
@@ -205,13 +262,15 @@ export function FixedTrace() {
                 </tr>
               );
             })}
-            {end < entries.length && (
-              <tr aria-hidden style={{ height: (entries.length - end) * ROW_HEIGHT }} />
+            {end < shown.length && (
+              <tr aria-hidden style={{ height: (shown.length - end) * ROW_HEIGHT }} />
             )}
           </tbody>
         </table>
-        {entries.length === 0 && (
-          <p className="p-3 text-center text-muted-foreground">{t("fixed.empty")}</p>
+        {shown.length === 0 && (
+          <p className="p-3 text-center text-muted-foreground">
+            {entries.length === 0 ? t("fixed.empty") : t("fixed.noMatch")}
+          </p>
         )}
       </div>
     </div>

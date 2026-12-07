@@ -118,7 +118,10 @@
   "fixed": {
     "ids_one": "{{formatted}} id",
     "ids_other": "{{formatted}} ids",
+    "idsFound_one": "{{shown}} of {{formatted}} id",
+    "idsFound_other": "{{shown}} of {{formatted}} ids",
     "empty": "No frames yet",
+    "noMatch": "No id or data matches the search",
     "columns": {
       "channel": "Channel",
       "id": "ID",
@@ -130,6 +133,8 @@
       "age": "Age (s)",
       "time": "Last frame (s)"
     },
-    "highlight": "Highlight changes"
+    "highlight": "Highlight changes",
+    "search": "Search id or data",
+    "sortHint": "Sort: ascending, descending, then off"
   }
 }
