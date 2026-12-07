@@ -87,7 +87,7 @@ Bench procedures and validation results: [docs/bench/pcan.md](docs/bench/pcan.md
 
 ## Desktop app
 
-Minimal desktop app (Tauri v2 + React): live CAN trace. It connects to the virtual bus or a PCAN adapter, shows a scrolling trace (pause/resume, wheel and slider navigation) and a fixed view with one line per ID and its period, with ID/mask/format/direction filters and a status line (bus state, frames/s, losses). The app sends no frames; the adapter still acknowledges frames on the bus unless Listen only is checked.
+Desktop app (Tauri v2 + React): live CAN trace. It connects to the virtual bus or a PCAN adapter and shows a scrolling trace (pause/resume, wheel and slider navigation) and a fixed view with one line per ID (period, count, age, optional highlight of changed bytes, sort and search), side by side in a resizable split. Filters (ID list to hide or show only, mask, format, direction, frame types, channels) can be turned on and off and saved under a name. The top bar shows frames/s and the bus state; the status bar shows the counters (received, lost, overruns, error frames). The app sends no frames; the adapter still acknowledges frames on the bus unless Listen only is checked.
 
 Prerequisites: Node.js 24, pnpm via corepack (`corepack enable`), Rust stable and the Tauri v2 platform prerequisites (see above).
 
@@ -98,6 +98,10 @@ pnpm tauri dev
 ```
 
 For performance checks use `pnpm tauri dev --release` (optimized Rust; the debug build is much slower).
+
+Front-end code in `app/src` is grouped by feature: `features/<name>` (connection, filters, status, trace) holds what only that feature uses, while `components/ui`, `hooks` and `lib` hold what is shared. Tests sit next to the file they test.
+
+Saved filters are kept in the app's local storage for now, so they stay on this machine and are not shared between `pnpm tauri dev` and the built app (see [ADR-0002](docs/adr/0002-filtres-enregistres.md), in French).
 
 The trace keeps the last 1 000 000 frames. Validation results and the manual checklist: [docs/bench/m2-app.md](docs/bench/m2-app.md) (in French).
 

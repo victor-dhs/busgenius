@@ -1,0 +1,139 @@
+{
+  "app": {
+    "filters": "Filters",
+    "fixedView": "Fixed view",
+    "trace": "Trace"
+  },
+  "connection": {
+    "interface": "Interface",
+    "unavailable": "(unavailable)",
+    "bitrate": "Bitrate",
+    "listenOnly": "Listen only",
+    "generator": "Generator (frames/s)",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "error": "Error: {{message}}"
+  },
+  "liveStats": {
+    "framesPerSec": "Frames/s",
+    "adapterLost": "Adapter lost"
+  },
+  "busState": {
+    "errorActive": "Error active",
+    "errorPassive": "Error passive",
+    "busOff": "Bus-off",
+    "closed": "Closed",
+    "unknown": "No bus state"
+  },
+  "statusBar": {
+    "connected": "CONNECTED",
+    "disconnected": "DISCONNECTED",
+    "adapterLost": "ADAPTER LOST",
+    "received": "received",
+    "lost": "lost",
+    "overruns": "overruns",
+    "driverErrors": "driver errors",
+    "errorFrames": "error frames",
+    "overwritten": "overwritten",
+    "ui": "UI",
+    "fps": "{{fps}} fps"
+  },
+  "filters": {
+    "title": "Filters",
+    "ids": "IDs",
+    "idsPlaceholder": "100 or 100-1FF",
+    "mask": "Mask",
+    "maskPlaceholder": "VALUE/MASK, e.g. 100/7F0",
+    "format": "Format",
+    "direction": "Direction",
+    "any": "Any",
+    "standard": "Standard",
+    "extended": "Extended",
+    "kinds": "Frame types",
+    "data": "Data",
+    "remote": "Remote",
+    "error": "Error",
+    "channels": "Channels",
+    "channelsPlaceholder": "All (e.g. 0, 1)",
+    "apply": "Apply changes",
+    "invalidChannels": "channels must be numbers from 0 to 255, separated by commas or spaces",
+    "failed": "Filter not applied: {{message}}",
+    "rules": "Listed ids",
+    "invalidId": "Enter a hexadecimal id or range up to 1FFFFFFF, e.g. 100 or 100-1FF",
+    "enableRule": "Use {{id}}",
+    "removeRule": "Remove {{id}}",
+    "everythingHidden": "the rules hide every id",
+    "pending": "Changes not applied",
+    "on": "On",
+    "off": "Off",
+    "toggle": "Filter on or off",
+    "reset": "Reset fields",
+    "idMode": "What the listed ids do",
+    "hideListed": "Hide these",
+    "onlyListed": "Show only these",
+    "addId": "Add an id or a range",
+    "add": "Add",
+    "profile": "Saved filter",
+    "noProfile": "None (no filter)",
+    "saveProfile": "Save changes",
+    "saveProfileAs": "Save as new",
+    "deleteProfile": "Delete saved filter",
+    "profileName": "Filter name",
+    "save": "Save"
+  },
+  "trace": {
+    "live": "LIVE",
+    "paused": "PAUSED",
+    "pause": "Pause",
+    "resume": "Resume",
+    "position": "Position in the trace",
+    "positionValue": "{{start}} / {{max}}",
+    "overwritten_one": "{{formatted}} frame overwritten",
+    "overwritten_other": "{{formatted}} frames overwritten",
+    "empty": "No frames yet",
+    "columns": {
+      "ordinal": "#",
+      "time": "Time (s)",
+      "channel": "Channel",
+      "id": "ID",
+      "kind": "Type",
+      "dlc": "DLC",
+      "data": "Data",
+      "direction": "Dir"
+    },
+    "ordinalName": "# (frame number)"
+  },
+  "layout": {
+    "label": "Views shown",
+    "fixed": "Fixed view only",
+    "both": "Fixed view and trace",
+    "trace": "Trace only",
+    "separator": "Resize the fixed view and the trace",
+    "separatorHint": "Drag to resize, double-click to reset"
+  },
+  "columns": {
+    "title": "Columns"
+  },
+  "fixed": {
+    "ids_one": "{{formatted}} id",
+    "ids_other": "{{formatted}} ids",
+    "idsFound_one": "{{shown}} of {{formatted}} id",
+    "idsFound_other": "{{shown}} of {{formatted}} ids",
+    "empty": "No frames yet",
+    "noMatch": "No id or data matches the search",
+    "columns": {
+      "channel": "Channel",
+      "id": "ID",
+      "kind": "Type",
+      "dlc": "DLC",
+      "data": "Data",
+      "period": "Period (ms)",
+      "count": "Count",
+      "age": "Age (s)",
+      "time": "Last frame (s)"
+    },
+    "highlight": "Highlight changes",
+    "search": "Search id or data",
+    "sortHint": "Sort: ascending, descending, then off"
+  }
+}

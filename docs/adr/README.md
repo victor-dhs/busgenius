@@ -6,3 +6,4 @@ Chaque décision détaillée fait l'objet d'un fichier `NNNN-titre-court.md` con
 | ADR | Titre | Statut |
 |---|---|---|
 | [0001](0001-format-natif.md) | Format de log natif `.bglog` v1 | Accepté |
+| [0002](0002-filtres-enregistres.md) | Stockage provisoire des filtres enregistrés côté front | Accepté |
