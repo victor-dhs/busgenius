@@ -6,14 +6,18 @@ import {
   type DockviewTheme,
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
+import "./workspace-theme.css";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { applyDefaultLayout } from "./default-layout";
+import { dockMessages } from "./dock-messages";
 import { EmptyWorkspace } from "./empty-workspace";
-import { PANEL_COMPONENTS, PANEL_TITLES } from "./panels";
+import { keepLayoutSaved, restoreLayout } from "./layout-storage";
+import { PANEL_COMPONENTS, PANELS } from "./panels";
 import { SessionContext } from "./session-context";
+import { useWorkspaceKeys } from "./use-workspace-keys";
 
-/** dockview's dark theme, with the app's own colours laid over it (see index.css). */
+/** dockview's dark theme, with the app's own colours laid over it (see workspace-theme.css). */
 const THEME: DockviewTheme = {
   ...themeDark,
   name: "busgenius",
@@ -29,13 +33,21 @@ interface Props {
 
 /**
  * The main area: every view is a panel that can be dragged by its tab, docked beside or
- * inside another one, resized and closed. It opens on the default layout.
+ * inside another one, resized and closed. The layout is kept from one launch to the next.
  */
 export function Workspace({ session, onReady }: Props) {
   const { t } = useTranslation();
 
+  const [api, setApi] = useState<DockviewApi | null>(null);
+  const messages = useMemo(() => dockMessages(t), [t]);
+
+  // Saving starts once the last session's layout is back, and stops with the workspace.
+  useEffect(() => (api ? keepLayoutSaved(api) : undefined), [api]);
+  useWorkspaceKeys(api);
+
   const ready = ({ api }: DockviewReadyEvent) => {
-    applyDefaultLayout(api, (id) => t(PANEL_TITLES[id]));
+    restoreLayout(api, (id) => t(PANELS[id].title));
+    setApi(api);
     onReady?.(api);
   };
 
@@ -49,6 +61,7 @@ export function Workspace({ session, onReady }: Props) {
         // Pointer events rather than HTML5 drag-and-drop, which WebView2 (Tauri on Windows)
         // handles unreliably: drops refused while the overlay shows, conflict with file drops.
         dndStrategy="pointer"
+        messages={messages}
         onReady={ready}
       />
     </SessionContext>

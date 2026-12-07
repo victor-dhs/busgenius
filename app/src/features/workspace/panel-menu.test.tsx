@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { DockviewApi } from "dockview-react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { openPanel } from "./panel-actions";
 import { PanelMenu } from "./panel-menu";
@@ -11,6 +11,9 @@ vi.mock("./panel-views", () => ({
   FixedPanel: () => <p>fixed content</p>,
   TracePanel: () => <p>trace content</p>,
 }));
+
+// The workspace keeps its layout in local storage: each test starts afresh.
+beforeEach(() => localStorage.clear());
 
 // jsdom has no ResizeObserver, which dockview needs to size its grid.
 beforeAll(() => {
@@ -100,5 +103,55 @@ describe("EmptyWorkspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Trace" }));
     expect(api.getPanel("trace")).toBeDefined();
     expect(screen.queryByText("No panel open")).not.toBeInTheDocument();
+  });
+});
+
+describe("PanelMenu with the keyboard", () => {
+  it("focuses the first view, moves with the arrows and gives the focus back on Escape", async () => {
+    const api = await renderWorkspace();
+    const menu = renderMenu(api);
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items[0]).toHaveFocus();
+
+    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    expect(items[1]).toHaveFocus();
+    fireEvent.keyDown(menu, { key: "ArrowUp" });
+    fireEvent.keyDown(menu, { key: "ArrowUp" });
+    expect(items[items.length - 1]).toHaveFocus();
+    fireEvent.keyDown(menu, { key: "Home" });
+    expect(items[0]).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Panel/ })).toHaveFocus();
+  });
+});
+
+describe("workspace keys", () => {
+  it("moves between panels with F6 and Shift+F6", async () => {
+    const api = await renderWorkspace();
+    act(() => api.getPanel("trace")!.api.setActive());
+    const order = api.groups.map((g) => g.id);
+    const at = (step: number) =>
+      order[(order.indexOf(api.getPanel("trace")!.group.id) + step + order.length) % order.length];
+
+    fireEvent.keyDown(window, { key: "F6" });
+    expect(api.activeGroup?.id).toBe(at(1));
+    fireEvent.keyDown(window, { key: "F6", shiftKey: true });
+    fireEvent.keyDown(window, { key: "F6", shiftKey: true });
+    expect(api.activeGroup?.id).toBe(at(-1));
+  });
+
+  it("switches tabs with Ctrl+PageDown and Ctrl+PageUp", async () => {
+    const api = await renderWorkspace();
+    act(() => api.getPanel("fixed")!.api.moveTo({ group: api.getPanel("trace")!.group }));
+    act(() => api.getPanel("trace")!.api.setActive());
+
+    fireEvent.keyDown(window, { key: "PageDown", ctrlKey: true });
+    expect(api.activePanel?.id).toBe("fixed");
+    fireEvent.keyDown(window, { key: "PageDown", ctrlKey: true });
+    expect(api.activePanel?.id).toBe("trace");
+    fireEvent.keyDown(window, { key: "PageUp", ctrlKey: true });
+    expect(api.activePanel?.id).toBe("fixed");
   });
 });
