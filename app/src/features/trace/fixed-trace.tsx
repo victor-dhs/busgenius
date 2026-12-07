@@ -92,7 +92,16 @@ function useViewport() {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const onScroll = () => setScrollTop(ref.current?.scrollTop ?? 0);
+  // At most one update per frame, however many scroll events the touchpad sends.
+  const frame = useRef(0);
+  const onScroll = () => {
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      setScrollTop(ref.current?.scrollTop ?? 0);
+    });
+  };
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
   return { ref, scrollTop, height, onScroll };
 }
 

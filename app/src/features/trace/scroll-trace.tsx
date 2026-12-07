@@ -6,6 +6,7 @@ import { traceTail, traceWindow, type Row, type TraceWindow } from "@/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ColumnPicker } from "@/components/ui/column-picker";
+import { useLatestRequest } from "@/hooks/use-latest-request";
 import { usePoll } from "@/hooks/use-poll";
 import { useStoredColumns } from "@/hooks/use-stored-columns";
 import { formatCount } from "@/lib/format";
@@ -82,8 +83,10 @@ export function ScrollTrace() {
     setStart(followed.start);
     if (followed.overwritten > 0) setOverwritten((n) => n + followed.overwritten);
   };
-  // The window is refreshed at once when `start` or the height changes, then every 500 ms.
-  usePoll(() => traceWindow(start, visible), onWindow, 500, paused, `${start}/${visible}`);
+  // While paused, the window follows `start` and the height (one request at a time, so that a
+  // fast scroll does not queue requests) and is refreshed every 500 ms.
+  useLatestRequest(`${start}/${visible}`, () => traceWindow(start, visible), onWindow, paused);
+  usePoll(() => traceWindow(start, visible), onWindow, 500, paused);
 
   const pause = () => {
     if (!win) return;
