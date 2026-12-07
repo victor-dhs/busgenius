@@ -1,31 +1,26 @@
 import { Activity } from "lucide-react";
+import type { DockviewApi } from "dockview-react";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
 
 import { sessionStatus, type Status } from "@/api";
 import { Connection } from "@/features/connection/connection";
-import { Filters } from "@/features/filters/filters";
-import { LayoutSwitch } from "@/features/layout/layout-switch";
-import { SplitView } from "@/features/layout/split-view";
-import { useLayout } from "@/features/layout/use-layout";
 import { Fps } from "@/features/status/fps";
 import { LiveStats } from "@/features/status/live-stats";
 import { StatusLine } from "@/features/status/status-line";
-import { FixedTrace } from "@/features/trace/fixed-trace";
-import { ScrollTrace } from "@/features/trace/scroll-trace";
+import { PanelMenu } from "@/features/workspace/panel-menu";
+import { Workspace } from "@/features/workspace/workspace";
 import { usePoll } from "@/hooks/use-poll";
 
 /**
- * Screen layout: top bar (connection), side panel (filters), main area (fixed view above the
- * trace, resizable) and bottom status bar. Each area scrolls on its own; the window never does.
+ * Screen layout: top bar (connection), workspace of movable panels (filters, fixed view,
+ * trace) and bottom status bar. Each panel scrolls on its own; the window never does.
  */
 export default function App() {
-  const { t } = useTranslation();
   const [status, setStatus] = useState<Status | null>(null);
   // Bumped on each connect: remounts the trace, which returns to the live tail.
   const [session, setSession] = useState(0);
   usePoll(sessionStatus, setStatus, 100);
-  const [layout, setLayout] = useLayout();
+  const [workspace, setWorkspace] = useState<DockviewApi | null>(null);
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -40,29 +35,13 @@ export default function App() {
         />
         <div className="ml-auto flex items-center gap-4">
           <LiveStats status={status} />
-          <LayoutSwitch mode={layout.mode} onChange={(mode) => setLayout({ ...layout, mode })} />
+          {workspace && <PanelMenu api={workspace} />}
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        <aside
-          aria-label={t("app.filters")}
-          className="w-72 shrink-0 overflow-auto border-r bg-panel p-3"
-        >
-          <Filters />
-        </aside>
-
-        <main className="min-w-0 flex-1">
-          <SplitView
-            layout={layout}
-            onRatioChange={(ratio) => setLayout({ ...layout, ratio })}
-            top={<FixedTrace />}
-            bottom={<ScrollTrace key={session} />}
-            topLabel={t("app.fixedView")}
-            bottomLabel={t("app.trace")}
-          />
-        </main>
-      </div>
+      <main className="min-h-0 flex-1">
+        <Workspace session={session} onReady={setWorkspace} />
+      </main>
 
       <footer className="flex flex-wrap items-center gap-4 border-t bg-panel px-3 py-1 text-muted-foreground">
         <StatusLine status={status} />

@@ -86,3 +86,25 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Workspace panels: dockview's dark theme on the app's colours. Fuller theming comes later. */
+.dockview-theme-dark.dockview-theme-busgenius {
+  --dv-group-view-background-color: var(--background);
+  --dv-tabs-and-actions-container-background-color: var(--panel);
+  --dv-tabs-and-actions-container-height: 28px;
+  --dv-tabs-and-actions-container-font-size: 12px;
+  --dv-activegroup-visiblepanel-tab-background-color: var(--background);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--panel);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--background);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--panel);
+  --dv-tab-divider-color: var(--border);
+  --dv-activegroup-visiblepanel-tab-color: var(--foreground);
+  --dv-activegroup-hiddenpanel-tab-color: var(--muted-foreground);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--muted-foreground);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--muted-foreground);
+  --dv-separator-border: var(--border);
+  --dv-active-sash-color: var(--primary);
+  --dv-drag-over-background-color: color-mix(in oklch, var(--primary) 25%, transparent);
+  --dv-drag-over-border-color: var(--primary);
+  font-family: var(--font-sans);
+}
