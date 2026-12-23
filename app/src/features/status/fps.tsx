@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 
+import { cn } from "@/lib/utils";
+
+/** Rendering rate of the UI, measured with requestAnimationFrame (target: 30 fps or more). */
 export function Fps() {
+  const { t } = useTranslation();
   const [fps, setFps] = useState(0);
 
   useEffect(() => {
@@ -20,5 +25,12 @@ export function Fps() {
     return () => cancelAnimationFrame(handle);
   }, []);
 
-  return <p>UI fps: {fps}</p>;
+  return (
+    <span className="font-mono text-[11px]">
+      {t("statusBar.ui")}{" "}
+      <span className={cn("tabular", fps > 0 && fps < 30 ? "text-warn" : "text-foreground")}>
+        {t("statusBar.fps", { fps })}
+      </span>
+    </span>
+  );
 }
