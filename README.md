@@ -16,7 +16,7 @@ Rust backend, Tauri v2 + React/TypeScript UI.
 crates/core      CAN frame model
 crates/drivers   CanInterface trait + drivers (virtual bus)
 crates/engine    acquisition engine
-crates/dbc       DBC decoding (planned)
+crates/dbc       DBC reader and signal decoding (encoding planned)
 crates/logio     native .bglog log format (ASC/BLF/TRC import, ASC/CSV export planned)
 crates/cli       `busgenius` command line tool
 app/             React UI (Vite)

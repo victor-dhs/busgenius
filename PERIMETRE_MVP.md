@@ -69,7 +69,7 @@ Ces décisions conditionnent tout le reste et doivent être tranchées avant le 
 crates/
   core/      # modèle de trame, timestamps, types communs
   drivers/   # trait CanInterface + pcan + gsusb + slcan + virtual
-  dbc/       # parsing (crate can-dbc), compilation en tables de décodage, encode/decode
+  dbc/       # lecteur DBC tolérant (docs/adr/0003), encode/decode
   logio/     # format natif + import ASC/BLF/TRC + export ASC/CSV
   engine/    # acquisition, ring buffer, enregistreur, stats, émission cyclique, décimation
   cli/       # outil en ligne de commande (record, convert, info)
