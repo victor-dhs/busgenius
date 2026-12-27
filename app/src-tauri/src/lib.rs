@@ -26,7 +26,9 @@ pub fn run() {
             commands::set_filter,
             databases::pick_databases,
             databases::open_databases,
-            databases::remove_database
+            databases::remove_database,
+            databases::find_messages,
+            databases::message_details
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Busgenius application")

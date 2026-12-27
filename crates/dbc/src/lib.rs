@@ -17,6 +17,7 @@ mod lexer;
 mod lookup;
 mod model;
 mod parse;
+mod search;
 mod set;
 mod syntax;
 mod text;
@@ -26,4 +27,5 @@ pub use error::{DbcError, Warning, WarningKind};
 pub use model::{
     ByteOrder, Database, IdMatch, Message, Multiplexed, Signal, ValueLabel, ValueType,
 };
+pub use search::Found;
 pub use set::{Conflict, DatabaseFile, DatabaseSet, LoadError};

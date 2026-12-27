@@ -100,3 +100,53 @@ fn j1939_messages_conflict_on_their_pgn() {
     ]);
     assert_eq!(conflicts(&set), [("Eec1", "Copy")]);
 }
+
+/// Names of the messages found, each with the signals that matched.
+fn search<'a>(set: &'a DatabaseSet, query: &str) -> Vec<(&'a str, Vec<&'a str>)> {
+    set.search(query)
+        .into_iter()
+        .map(|found| {
+            let signals = found.signals.iter().map(|s| s.name.as_str()).collect();
+            (found.message.name.as_str(), signals)
+        })
+        .collect()
+}
+
+#[test]
+fn search_looks_at_messages_and_signals() {
+    let dir = TempDir::new().unwrap();
+    let set = set([
+        DatabaseFile::read(dir.path().join("missing.dbc")),
+        file(
+            &dir,
+            "a.dbc",
+            "BO_ 256 Engine: 8 X\n SG_ Speed : 0|16@1+ (1,0) [0|0] \"\" X\n \
+             SG_ Torque : 16|16@1+ (1,0) [0|0] \"\" X\n\
+             BO_ 2364539904 Gearbox: 8 X\n SG_ OutputSpeed : 0|16@1+ (1,0) [0|0] \"\" X\n\
+             CM_ BO_ 256 \"Sent by the ECU\";\nCM_ SG_ 256 Torque \"Couple réel\";\n",
+        ),
+        file(&dir, "b.dbc", "BO_ 1 Speedometer: 8 X\n"),
+    ]);
+    assert_eq!(search(&set, " ").len(), 3);
+    assert_eq!(
+        search(&set, "speed"),
+        [
+            ("Engine", vec!["Speed"]),
+            ("Gearbox", vec!["OutputSpeed"]),
+            ("Speedometer", vec![]),
+        ]
+    );
+    // Every word counts, wherever it is.
+    assert_eq!(search(&set, "SPEED engine"), [("Engine", vec!["Speed"])]);
+    assert_eq!(
+        search(&set, "speed torque"),
+        [("Engine", vec!["Speed", "Torque"])]
+    );
+    assert_eq!(search(&set, "speed nothing"), []);
+    // Comments and identifiers.
+    assert_eq!(search(&set, "ecu"), [("Engine", vec![])]);
+    assert_eq!(search(&set, "RÉEL"), [("Engine", vec!["Torque"])]);
+    assert_eq!(search(&set, "0x100"), [("Engine", vec![])]);
+    assert_eq!(search(&set, "0CF004"), [("Gearbox", vec![])]);
+    assert_eq!(set.search("speedometer")[0].index, 0);
+}

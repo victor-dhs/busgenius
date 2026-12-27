@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use busgenius_dbc::{DatabaseFile, DatabaseSet, Message};
+use busgenius_dbc::{ByteOrder, DatabaseFile, DatabaseSet, IdMatch, Message, Signal, ValueType};
 use busgenius_engine::id_text;
 use serde::Serialize;
 use tauri::{State, WebviewWindow};
@@ -118,4 +118,152 @@ pub fn remove_database(state: State<'_, AppState>, path: PathBuf) -> DatabasesDt
     let mut set = lock(&state.databases);
     set.remove(&path);
     databases_dto(&set)
+}
+
+/// A message in the list of the DBC panel.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageDto {
+    path: String,
+    index: usize,
+    id: String,
+    name: String,
+    length: u64,
+    signals: usize,
+    /// Names of the signals that made the search find the message.
+    matches: Vec<String>,
+}
+
+/// Answer of `find_messages`.
+#[derive(Debug, Serialize)]
+pub struct MessagesDto {
+    total: usize,
+    messages: Vec<MessageDto>,
+}
+
+/// The first `limit` messages that match `query`, and how many there are in all.
+#[tauri::command(async)]
+pub fn find_messages(state: State<'_, AppState>, query: String, limit: usize) -> MessagesDto {
+    let set = lock(&state.databases);
+    let found = set.search(&query);
+    MessagesDto {
+        total: found.len(),
+        messages: found
+            .into_iter()
+            .take(limit)
+            .map(|found| MessageDto {
+                path: found.path.to_string_lossy().into_owned(),
+                index: found.index,
+                id: id_text(found.message.id),
+                name: found.message.name.clone(),
+                length: found.message.length,
+                signals: found.message.signals.len(),
+                matches: found.signals.iter().map(|s| s.name.clone()).collect(),
+            })
+            .collect(),
+    }
+}
+
+/// What a message says and holds.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageDetailsDto {
+    comment: Option<String>,
+    transmitter: Option<String>,
+    cycle_time_ms: Option<u32>,
+    j1939: bool,
+    signals: Vec<SignalDto>,
+}
+
+/// Text of a raw value, which is a string since JSON numbers cannot hold every one.
+#[derive(Debug, Serialize)]
+pub struct LabelDto {
+    raw: String,
+    text: String,
+}
+
+/// When a multiplexed signal is there: position of its multiplexor among the signals, and the
+/// accepted values, as (first, last).
+#[derive(Debug, Serialize)]
+pub struct MultiplexedDto {
+    multiplexor: usize,
+    values: Vec<(u64, u64)>,
+}
+
+/// A signal.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SignalDto {
+    name: String,
+    comment: Option<String>,
+    multiplexed: Option<MultiplexedDto>,
+    start_bit: u64,
+    length: u64,
+    byte_order: &'static str,
+    value_type: &'static str,
+    factor: f64,
+    offset: f64,
+    range: Option<(f64, f64)>,
+    unit: String,
+    labels: Vec<LabelDto>,
+    decodable: bool,
+}
+
+fn signal_dto(signal: &Signal) -> SignalDto {
+    SignalDto {
+        name: signal.name.clone(),
+        comment: signal.comment.clone(),
+        multiplexed: signal.multiplexed.as_ref().map(|condition| MultiplexedDto {
+            multiplexor: condition.multiplexor,
+            values: condition
+                .values
+                .iter()
+                .map(|v| (*v.start(), *v.end()))
+                .collect(),
+        }),
+        start_bit: signal.start_bit,
+        length: signal.length,
+        byte_order: match signal.byte_order {
+            ByteOrder::Intel => "Intel",
+            ByteOrder::Motorola => "Motorola",
+        },
+        value_type: match signal.value_type {
+            ValueType::Unsigned => "unsigned",
+            ValueType::Signed => "signed",
+            ValueType::Float32 => "float",
+            ValueType::Float64 => "double",
+        },
+        factor: signal.factor,
+        offset: signal.offset,
+        range: signal.range,
+        unit: signal.unit.clone(),
+        labels: signal
+            .labels
+            .iter()
+            .map(|label| LabelDto {
+                raw: label.raw.to_string(),
+                text: label.text.clone(),
+            })
+            .collect(),
+        decodable: signal.decodable,
+    }
+}
+
+/// The message at `index` in the file at `path`; `None` if it is no longer there.
+#[tauri::command(async)]
+pub fn message_details(
+    state: State<'_, AppState>,
+    path: PathBuf,
+    index: usize,
+) -> Option<MessageDetailsDto> {
+    let set = lock(&state.databases);
+    let file = set.files().iter().find(|f| f.path == path)?;
+    let message = file.content.as_ref().ok()?.messages.get(index)?;
+    Some(MessageDetailsDto {
+        comment: message.comment.clone(),
+        transmitter: message.transmitter.clone(),
+        cycle_time_ms: message.cycle_time_ms,
+        j1939: message.id_match == IdMatch::J1939Pgn,
+        signals: message.signals.iter().map(signal_dto).collect(),
+    })
 }
