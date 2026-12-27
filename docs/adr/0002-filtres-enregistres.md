@@ -3,7 +3,7 @@
 | Champ | Valeur |
 |---|---|
 | Statut | Accepté |
-| Date | 2026-12-06 (complété le 2026-12-07 : autres préférences d'interface) |
+| Date | 2026-12-06 (complété le 2026-12-07 : autres préférences d'interface ; le 2026-12-27 : DBC ouvertes) |
 
 ## Contexte
 
@@ -56,6 +56,7 @@ Les autres réglages de l'interface suivent la même règle (stockage local en a
 | `busgenius.traceColumns`, `busgenius.fixedColumns` | `{ "hidden": ["kind"] }` : colonnes **masquées** (une colonne ajoutée plus tard apparaît donc d'elle-même) | `app/src/hooks/use-stored-columns.ts` |
 | `busgenius.fixedSort` | `{ "column": "id", "descending": false }` ou `null` : tri de la vue fixe | `app/src/features/trace/fixed-sort.ts` (`parseSort`) |
 | `busgenius.highlightChanges` | `true` / `false` : surlignage des octets qui changent dans la vue fixe | `app/src/hooks/use-stored-flag.ts` |
+| `busgenius.databases` | `{ "version": 1, "paths": ["C:\\…\\moteur.dbc"] }` : chemins des DBC ouvertes, dans l'ordre, relues au démarrage | `app/src/features/databases/database-storage.ts` |
 
 ## Emplacement sur disque
 

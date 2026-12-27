@@ -1,6 +1,7 @@
 import type { IDockviewPanelProps } from "dockview-react";
 import { useCallback, useContext, useSyncExternalStore, type ReactNode } from "react";
 
+import { Databases } from "@/features/databases/databases";
 import { Filters } from "@/features/filters/filters";
 import { FixedTrace } from "@/features/trace/fixed-trace";
 import { ScrollTrace } from "@/features/trace/scroll-trace";
@@ -52,6 +53,16 @@ export function TracePanel(props: IDockviewPanelProps) {
     <Visibility props={props}>
       <div className="h-full overflow-hidden">
         <ScrollTrace key={session} />
+      </div>
+    </Visibility>
+  );
+}
+
+export function DatabasesPanel(props: IDockviewPanelProps) {
+  return (
+    <Visibility props={props}>
+      <div className="h-full overflow-auto bg-panel p-3">
+        <Databases />
       </div>
     </Visibility>
   );

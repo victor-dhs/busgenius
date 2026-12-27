@@ -7,6 +7,7 @@ import { PANEL_COMPONENTS } from "./panels";
 import { Workspace } from "./workspace";
 
 vi.mock("./panel-views", () => ({
+  DatabasesPanel: () => <p>databases content</p>,
   FiltersPanel: () => <p>filters content</p>,
   FixedPanel: () => <p>fixed content</p>,
   TracePanel: () => <p>trace content</p>,

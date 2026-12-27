@@ -14,6 +14,7 @@ import {
 import { PANEL_COMPONENTS } from "./panels";
 
 vi.mock("./panel-views", () => ({
+  DatabasesPanel: () => null,
   FiltersPanel: () => <p>filters content</p>,
   FixedPanel: () => <p>fixed content</p>,
   TracePanel: () => <p>trace content</p>,

@@ -7,6 +7,7 @@ import { PanelMenu } from "./panel-menu";
 import { Workspace } from "./workspace";
 
 vi.mock("./panel-views", () => ({
+  DatabasesPanel: () => null,
   FiltersPanel: () => <p>filters content</p>,
   FixedPanel: () => <p>fixed content</p>,
   TracePanel: () => <p>trace content</p>,
@@ -72,6 +73,7 @@ describe("PanelMenu", () => {
       "Traceopen",
       "Fixed view",
       "Filtersopen",
+      "DBC files",
       "Reset layout",
     ]);
   });

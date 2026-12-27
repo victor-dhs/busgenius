@@ -123,7 +123,34 @@
     "search": "Search id or data",
     "sortHint": "Sort: ascending, descending, then off"
   },
+  "databases": {
+    "add": "Add DBC files",
+    "empty": "No DBC file loaded",
+    "emptyHint": "Add the DBC files that describe your bus. They are opened again at the next launch.",
+    "loading": "Reading…",
+    "messages_one": "{{formatted}} message",
+    "messages_other": "{{formatted}} messages",
+    "signals_one": "{{formatted}} signal",
+    "signals_other": "{{formatted}} signals",
+    "reload": "Read {{name}} again",
+    "remove": "Remove {{name}}",
+    "failed": "Not loaded: {{message}}",
+    "warnings_one": "{{formatted}} problem in this file. The rest is loaded.",
+    "warnings_other": "{{formatted}} problems in this file. The rest is loaded.",
+    "conflicts_one": "{{formatted}} message described differently by two files",
+    "conflicts_other": "{{formatted}} messages described differently by two files",
+    "conflict": "{{id}}: {{used}} ({{usedFile}}) is used, not {{hidden}} ({{hiddenFile}})",
+    "more": "and {{formatted}} more",
+    "status": "DBC",
+    "statusHint": "Show the DBC files",
+    "statusProblems": "Some DBC files have problems",
+    "statusFailed": "Some DBC files are not loaded"
+  },
   "panels": {
+    "databases": {
+      "title": "DBC files",
+      "description": "Load DBC files and see the problems found in them"
+    },
     "trace": {
       "title": "Trace",
       "description": "Every frame as it arrives, with pause and scroll back through the history"
@@ -138,7 +165,8 @@
     }
   },
   "panelThemes": {
-    "traffic": "Bus traffic"
+    "traffic": "Bus traffic",
+    "database": "Database"
   },
   "workspace": {
     "addPanel": "Panel",
