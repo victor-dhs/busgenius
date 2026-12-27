@@ -66,9 +66,6 @@
   body {
     @apply overflow-hidden overscroll-none;
   }
-  * {
-    overscroll-behavior: none;
-  }
   body {
     @apply bg-background text-xs text-foreground antialiased;
     font-family: var(--font-sans);
