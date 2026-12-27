@@ -52,7 +52,7 @@ Les autres réglages de l'interface suivent la même règle (stockage local en a
 
 | Clé | Contenu | Code |
 |---|---|---|
-| `busgenius.layout` | `{ "version": 1, "mode": "both" \| "fixed" \| "trace", "ratio": 0.4 }` : vues affichées et part de la hauteur donnée à la vue fixe | `app/src/features/layout/layout.ts` |
+| `busgenius.workspace` | `{ "version": 1, "layout": … }` : disposition des panneaux (JSON produit par dockview : panneaux ouverts, groupes, onglets et tailles). Une disposition illisible, d'une autre version ou qui cite un panneau inconnu est remplacée par la disposition par défaut | `app/src/features/workspace/layout-storage.ts` |
 | `busgenius.traceColumns`, `busgenius.fixedColumns` | `{ "hidden": ["kind"] }` : colonnes **masquées** (une colonne ajoutée plus tard apparaît donc d'elle-même) | `app/src/hooks/use-stored-columns.ts` |
 | `busgenius.fixedSort` | `{ "column": "id", "descending": false }` ou `null` : tri de la vue fixe | `app/src/features/trace/fixed-sort.ts` (`parseSort`) |
 | `busgenius.highlightChanges` | `true` / `false` : surlignage des octets qui changent dans la vue fixe | `app/src/hooks/use-stored-flag.ts` |
