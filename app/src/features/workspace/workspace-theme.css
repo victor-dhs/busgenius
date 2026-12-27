@@ -1,0 +1,78 @@
+/*
+ * The workspace on the app's colours: dockview's dark theme for the structure, the app's
+ * tokens (index.css) for every colour. Layout rules only where dockview has no variable.
+ */
+.dockview-theme-dark.dockview-theme-busgenius {
+  --dv-group-view-background-color: var(--background);
+  --dv-tabs-and-actions-container-background-color: var(--panel);
+  --dv-tabs-and-actions-container-height: 28px;
+  --dv-tabs-and-actions-container-font-size: 12px;
+  --dv-tabs-container-scrollbar-color: var(--input);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--background);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--panel);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--background);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--panel);
+  --dv-tab-divider-color: var(--border);
+  --dv-activegroup-visiblepanel-tab-color: var(--foreground);
+  --dv-activegroup-hiddenpanel-tab-color: var(--muted-foreground);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--muted-foreground);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--muted-foreground);
+  --dv-separator-border: var(--border);
+  --dv-paneview-header-border-color: var(--border);
+  --dv-paneview-active-outline-color: var(--ring);
+  --dv-icon-hover-background-color: var(--secondary);
+  /* Separators light up in the accent when hovered or dragged, without the default delay. */
+  --dv-active-sash-color: var(--primary);
+  --dv-active-sash-transition-delay: 0.15s;
+  /* Where a dragged panel would land. */
+  --dv-drag-over-background-color: color-mix(in oklch, var(--primary) 18%, transparent);
+  --dv-drag-over-border-color: var(--primary);
+  --dv-drag-over-border: 1px solid var(--primary);
+  --dv-edge-dock-indicator-color: var(--primary);
+  --dv-floating-border: 1px solid var(--border);
+  --dv-floating-box-shadow: 0 8px 24px oklch(0 0 0 / 0.45);
+  --dv-context-menu-background-color: var(--panel);
+  --dv-context-menu-color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+/* The tab of the panel being worked in carries the accent, as in an editor. */
+.dockview-theme-busgenius .dv-tab {
+  position: relative;
+  border-right: 1px solid var(--border);
+}
+.dockview-theme-busgenius .dv-tab.dv-active-tab::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--input);
+  pointer-events: none;
+  z-index: 1;
+}
+.dockview-theme-busgenius .dv-groupview.dv-active-group .dv-tab.dv-active-tab::before {
+  background: var(--primary);
+}
+.dockview-theme-busgenius .dv-tabs-and-actions-container {
+  border-bottom: 1px solid var(--border);
+}
+
+/* The tab is the drag handle: say so with the cursor. */
+.dockview-theme-busgenius .dv-default-tab {
+  cursor: grab;
+}
+.dockview-theme-busgenius .dv-default-tab-action {
+  cursor: pointer;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--muted-foreground);
+}
+.dockview-theme-busgenius .dv-default-tab-action:hover {
+  color: var(--foreground);
+}
+
+/* Keyboard focus shows in the accent, like every other control. */
+.dockview-theme-busgenius .dv-tab:focus-visible::after,
+.dockview-theme-busgenius .dv-tab:has(:focus-visible)::after {
+  outline: 2px solid var(--ring) !important;
+  outline-offset: -2px;
+}

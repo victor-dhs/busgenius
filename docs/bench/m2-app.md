@@ -77,6 +77,6 @@ Lancer l'app en **build optimisé** : `cd app` puis `pnpm tauri dev --release` (
    Attendu : le filtre est rechargé et appliqué ; `None` vide le panneau et coupe le filtre.
    Résultat :
 
-8. **Disposition et vue fixe** : déplacer le séparateur entre vue fixe et trace (double-clic pour revenir), essayer les trois boutons de disposition de la barre du haut ; dans la vue fixe, trier par `ID` puis par `Age`, chercher un ID ou des octets, masquer une colonne avec `Columns`, activer `Highlight changes`. Redémarrer l'app.
-   Attendu : chaque réglage est conservé au redémarrage ; tri et recherche suivent le trafic sans saut de lignes.
+8. **Disposition et vue fixe** : glisser un panneau par son onglet à côté d'un autre puis dans un autre (en onglet), redimensionner, fermer un panneau puis le rouvrir depuis `+ Panel`, essayer `Reset layout` ; dans la vue fixe, trier par `ID` puis par `Age`, chercher un ID ou des octets, masquer une colonne avec `Columns`, activer `Highlight changes`. Redémarrer l'app.
+   Attendu : la disposition et chaque réglage sont conservés au redémarrage ; tri et recherche suivent le trafic sans saut de lignes.
    Résultat :
