@@ -11,6 +11,7 @@ publish = false
 
 [workspace.dependencies]
 busgenius-core = { path = "crates/core" }
+busgenius-dbc = { path = "crates/dbc" }
 busgenius-drivers = { path = "crates/drivers" }
 busgenius-engine = { path = "crates/engine" }
 busgenius-logio = { path = "crates/logio" }
@@ -24,6 +25,7 @@ libloading = "0.8"
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 tauri-build = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
 tempfile = "3"
 thiserror = "2"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading"] }

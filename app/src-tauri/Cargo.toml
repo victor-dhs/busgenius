@@ -24,10 +24,12 @@ test = false
 tauri-build.workspace = true
 
 [dependencies]
+busgenius-dbc.workspace = true
 busgenius-drivers.workspace = true
 busgenius-engine.workspace = true
 serde.workspace = true
 tauri.workspace = true
+tauri-plugin-dialog.workspace = true
 
 [lints]
 workspace = true

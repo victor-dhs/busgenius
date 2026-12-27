@@ -36,7 +36,10 @@ impl Database {
         if frame.is_error() {
             return None;
         }
-        let id = frame.id();
+        self.message_by_id(frame.id())
+    }
+
+    pub(crate) fn message_by_id(&self, id: CanId) -> Option<&Message> {
         let position = self.index.by_id.get(&id).or_else(|| {
             id.is_extended()
                 .then(|| self.index.by_pgn.get(&pgn(id)))

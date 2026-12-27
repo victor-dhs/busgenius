@@ -9,7 +9,7 @@
 //! 4. `parse`: puts everything together and checks that the signals make sense.
 //!
 //! [`Database::message_for`] then finds the message of a frame, and [`Message::decode`] the
-//! values of its signals.
+//! values of its signals. [`DatabaseSet`] keeps several files together.
 
 mod decode;
 mod error;
@@ -17,6 +17,7 @@ mod lexer;
 mod lookup;
 mod model;
 mod parse;
+mod set;
 mod syntax;
 mod text;
 
@@ -25,3 +26,4 @@ pub use error::{DbcError, Warning, WarningKind};
 pub use model::{
     ByteOrder, Database, IdMatch, Message, Multiplexed, Signal, ValueLabel, ValueType,
 };
+pub use set::{Conflict, DatabaseFile, DatabaseSet, LoadError};

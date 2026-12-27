@@ -1,6 +1,7 @@
 //! Tauri adapter of Busgenius: exposes the engine to the React UI (ADR-005).
 
 mod commands;
+mod databases;
 mod state;
 
 use tauri::Manager;
@@ -12,6 +13,7 @@ use tauri::Manager;
 /// Panics if the Tauri application cannot be built.
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(state::AppState::new())
         .invoke_handler(tauri::generate_handler![
             commands::list_interfaces,
@@ -21,7 +23,10 @@ pub fn run() {
             commands::trace_tail,
             commands::trace_window,
             commands::fixed_view,
-            commands::set_filter
+            commands::set_filter,
+            databases::pick_databases,
+            databases::open_databases,
+            databases::remove_database
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Busgenius application")

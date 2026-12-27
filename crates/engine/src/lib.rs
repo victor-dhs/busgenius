@@ -19,6 +19,6 @@ pub use session::{LiveSession, SessionError, SourceConfig, SourceStatus, VIRTUAL
 pub use tap::{Losses, Tap};
 pub use trace::{
     DEFAULT_TRACE_CAPACITY, DirectionFilter, FilterError, FixedEntry, FixedKey, FrameKinds,
-    IdFormat, MAX_WINDOW_ROWS, TraceFilter, TraceRow, TraceStats, TraceStore, TraceWindow,
+    IdFormat, MAX_WINDOW_ROWS, TraceFilter, TraceRow, TraceStats, TraceStore, TraceWindow, id_text,
     parse_id_list, parse_mask, trace_row,
 };

@@ -4,7 +4,7 @@ mod display;
 mod filter;
 mod store;
 
-pub use display::{TraceRow, trace_row};
+pub use display::{TraceRow, id_text, trace_row};
 pub use filter::{
     DirectionFilter, FilterError, FrameKinds, IdFormat, TraceFilter, parse_id_list, parse_mask,
 };

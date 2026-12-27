@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use busgenius_dbc::DatabaseSet;
 use busgenius_engine::{DEFAULT_TRACE_CAPACITY, LiveSession, TraceStore};
 
 /// State shared by every command.
@@ -15,6 +16,8 @@ pub struct AppState {
     pub session: Mutex<Option<LiveSession>>,
     /// Interface names of the last session, kept after disconnecting.
     pub names: Mutex<Vec<String>>,
+    /// DBC files in use.
+    pub databases: Mutex<DatabaseSet>,
 }
 
 impl AppState {
@@ -25,6 +28,7 @@ impl AppState {
             trace: Arc::new(Mutex::new(TraceStore::new(DEFAULT_TRACE_CAPACITY))),
             session: Mutex::new(None),
             names: Mutex::new(Vec::new()),
+            databases: Mutex::new(DatabaseSet::default()),
         }
     }
 

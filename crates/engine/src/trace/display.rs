@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use busgenius_core::{CanFrame, Direction};
+use busgenius_core::{CanFrame, CanId, Direction};
 
 /// A trace frame formatted for display.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,16 +25,24 @@ pub struct TraceRow {
     pub direction: &'static str,
 }
 
+/// Formats `id` in uppercase hex: 3 digits when standard, 8 when extended.
+#[must_use]
+pub fn id_text(id: CanId) -> String {
+    if id.is_extended() {
+        format!("{:08X}", id.raw())
+    } else {
+        format!("{:03X}", id.raw())
+    }
+}
+
 /// Formats `frame` as a display row carrying `ordinal`.
 #[must_use]
 pub fn trace_row(frame: &CanFrame, ordinal: u64) -> TraceRow {
     let ts = frame.timestamp_us();
     let id = if frame.is_error() {
         String::new()
-    } else if frame.id().is_extended() {
-        format!("{:08X}", frame.id().raw())
     } else {
-        format!("{:03X}", frame.id().raw())
+        id_text(frame.id())
     };
     let kind = if frame.is_error() {
         "ERR"
