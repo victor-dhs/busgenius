@@ -1,6 +1,6 @@
 [package]
 name = "busgenius-dbc"
-description = "DBC parsing, decoding and encoding (not implemented yet)."
+description = "DBC databases: reading and signal decoding; encoding is planned."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 busgenius-core.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

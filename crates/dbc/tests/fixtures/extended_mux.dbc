@@ -1,0 +1,20 @@
+VERSION ""
+
+NS_ :
+	SG_MUL_VAL_
+
+BS_:
+
+BU_: Tester
+
+BO_ 1024 Nested: 8 Tester
+ SG_ Service M : 0|8@1+ (1,0) [0|0] "" Tester
+ SG_ Item m1M : 8|8@1+ (1,0) [0|0] "" Tester
+ SG_ Voltage m0 : 16|16@1+ (0.001,0) [0|0] "V" Tester
+ SG_ Current m3 : 16|16@1- (0.01,0) [0|0] "A" Tester
+ SG_ Raw m2 : 8|32@1+ (1,0) [0|0] "" Tester
+
+SG_MUL_VAL_ 1024 Item Service 1-1;
+SG_MUL_VAL_ 1024 Voltage Item 0-0, 10-19;
+SG_MUL_VAL_ 1024 Current Item 3-3;
+SG_MUL_VAL_ 1024 Raw Service 2-2, 5-7;

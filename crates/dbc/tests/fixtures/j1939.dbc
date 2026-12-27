@@ -1,0 +1,22 @@
+VERSION ""
+
+NS_ :
+	BA_DEF_
+
+BS_:
+
+BU_: Engine
+
+BO_ 2364540158 EEC1: 8 Engine
+ SG_ EngineSpeed : 24|16@1+ (0.125,0) [0|8031.875] "rpm" Vector__XXX
+
+BO_ 2566834686 Proprietary: 8 Engine
+ SG_ Value : 0|8@1+ (1,0) [0|0] "" Vector__XXX
+
+BO_ 100 Standard: 8 Engine
+ SG_ Value : 0|8@1+ (1,0) [0|0] "" Vector__XXX
+
+BA_DEF_ BO_  "VFrameFormat" ENUM  "StandardCAN","ExtendedCAN","reserved","J1939PG";
+BA_DEF_DEF_  "VFrameFormat" "J1939PG";
+BA_ "VFrameFormat" BO_ 2364540158 3;
+BA_ "VFrameFormat" BO_ 2566834686 1;
