@@ -73,7 +73,7 @@ describe("PanelMenu", () => {
       "Traceopen",
       "Fixed view",
       "Filtersopen",
-      "DBC files",
+      "DBC",
       "Reset layout",
     ]);
   });

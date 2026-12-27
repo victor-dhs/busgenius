@@ -7,20 +7,21 @@ import { Button } from "@/components/ui/button";
 import { formatCount } from "@/lib/format";
 
 import { DatabasesContext } from "./databases-context";
+import { Messages } from "./messages";
 
 /** Lines shown at most in a list of problems: a badly damaged file can have thousands. */
 const MAX_LINES = 100;
 
-/** A list of problems under a title that says what they mean. */
+/** Problems behind a title that says what they mean; the title is always visible. */
 function Problems({ title, lines }: { title: string; lines: string[] }) {
   const { t } = useTranslation();
   const more = lines.length - MAX_LINES;
   return (
-    <div className="rounded-md border border-warn/40 bg-warn/10 p-2">
-      <p className="flex items-start gap-1.5 font-medium text-warn">
-        <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+    <details className="rounded-md border border-warn/40 bg-warn/10 p-2">
+      <summary className="cursor-pointer font-medium text-warn">
+        <TriangleAlert aria-hidden className="mr-1.5 inline size-3.5 align-text-bottom" />
         {title}
-      </p>
+      </summary>
       <ul className="mt-1 max-h-40 overflow-auto pl-5 text-muted-foreground">
         {lines.slice(0, MAX_LINES).map((line, i) => (
           <li key={i} className="break-words">
@@ -29,7 +30,7 @@ function Problems({ title, lines }: { title: string; lines: string[] }) {
         ))}
         {more > 0 && <li>{t("databases.more", { formatted: formatCount(more) })}</li>}
       </ul>
-    </div>
+    </details>
   );
 }
 
@@ -93,7 +94,7 @@ function DatabaseFile({ file, busy, onReload, onRemove }: FileProps) {
   );
 }
 
-/** The DBC files in use: add, read again or remove them, and see what is wrong with them. */
+/** The DBC files in use, with what is wrong in them, then the messages they describe. */
 export function Databases() {
   const { t } = useTranslation();
   const state = use(DatabasesContext);
@@ -134,7 +135,7 @@ export function Databases() {
       )}
 
       {databases.length > 0 && (
-        <ul aria-label={t("panels.databases.title")} className="flex flex-col gap-2">
+        <ul aria-label={t("databases.files")} className="flex flex-col gap-2">
           {databases.map((file) => (
             <DatabaseFile
               key={file.path}
@@ -146,6 +147,8 @@ export function Databases() {
           ))}
         </ul>
       )}
+
+      {databases.some((d) => d.messages > 0) && <Messages databases={databases} />}
     </div>
   );
 }

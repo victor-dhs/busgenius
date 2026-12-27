@@ -125,6 +125,7 @@
   },
   "databases": {
     "add": "Add DBC files",
+    "files": "DBC files",
     "empty": "No DBC file loaded",
     "emptyHint": "Add the DBC files that describe your bus. They are opened again at the next launch.",
     "loading": "Reading…",
@@ -142,14 +143,36 @@
     "conflict": "{{id}}: {{used}} ({{usedFile}}) is used, not {{hidden}} ({{hiddenFile}})",
     "more": "and {{formatted}} more",
     "status": "DBC",
-    "statusHint": "Show the DBC files",
+    "statusHint": "Show the DBC files and their messages",
     "statusProblems": "Some DBC files have problems",
-    "statusFailed": "Some DBC files are not loaded"
+    "statusFailed": "Some DBC files are not loaded",
+    "search": "Search name, id or comment",
+    "noMatch": "No message or signal matches the search",
+    "found": "{{shown}} of {{formatted}} messages",
+    "showMore": "Show more",
+    "matches": "Signals found: {{names}}",
+    "bytes": "{{formatted}} bytes",
+    "sentBy": "Sent by {{name}}",
+    "every": "every {{ms}} ms",
+    "j1939": "J1939: any priority and source address",
+    "noSignals": "No signal",
+    "position": "Position",
+    "positionValue": "bit {{start}}, {{length}} bits",
+    "format": "Format",
+    "formula": "Formula",
+    "limits": "Limits",
+    "values_one": "{{formatted}} value",
+    "values_other": "{{formatted}} values",
+    "details": "Details of {{name}}",
+    "rawValue": "raw value",
+    "presentWhen": "Present when",
+    "range": "{{min}} to {{max}}",
+    "undecodable": "Declaration not usable: no value will be shown"
   },
   "panels": {
     "databases": {
-      "title": "DBC files",
-      "description": "Load DBC files and see the problems found in them"
+      "title": "DBC",
+      "description": "Load DBC files, and browse their messages and signals"
     },
     "trace": {
       "title": "Trace",

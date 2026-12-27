@@ -91,6 +91,42 @@ export interface Databases {
   conflicts: DatabaseConflict[];
 }
 
+export interface FoundMessage {
+  path: string;
+  index: number;
+  id: string;
+  name: string;
+  length: number;
+  signals: number;
+  /** Names of the signals that made the search find the message. */
+  matches: string[];
+}
+
+export interface SignalInfo {
+  name: string;
+  comment: string | null;
+  /** Position of its multiplexor among the signals, and the values for which it is there, as [first, last]. */
+  multiplexed: { multiplexor: number; values: [number, number][] } | null;
+  startBit: number;
+  length: number;
+  byteOrder: string;
+  valueType: string;
+  factor: number;
+  offset: number;
+  range: [number, number] | null;
+  unit: string;
+  labels: { raw: string; text: string }[];
+  decodable: boolean;
+}
+
+export interface MessageDetails {
+  comment: string | null;
+  transmitter: string | null;
+  cycleTimeMs: number | null;
+  j1939: boolean;
+  signals: SignalInfo[];
+}
+
 export const listInterfaces = () => invoke<Interfaces>("list_interfaces");
 
 export const connect = (iface: string, bitrate: number, listenOnly: boolean, virtualRate: number) =>
@@ -116,3 +152,11 @@ export const pickDatabases = () => invoke<string[]>("pick_databases");
 export const openDatabases = (paths: string[]) => invoke<Databases>("open_databases", { paths });
 
 export const removeDatabase = (path: string) => invoke<Databases>("remove_database", { path });
+
+/** The first `limit` messages that match `query` (all of them when empty), and the total. */
+export const findMessages = (query: string, limit: number) =>
+  invoke<{ total: number; messages: FoundMessage[] }>("find_messages", { query, limit });
+
+/** Null when the message is no longer there. */
+export const messageDetails = (path: string, index: number) =>
+  invoke<MessageDetails | null>("message_details", { path, index });

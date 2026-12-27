@@ -1,13 +1,17 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { DockviewApi } from "dockview-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  findMessages,
+  messageDetails,
   openDatabases,
   pickDatabases,
   removeDatabase,
   type DatabaseInfo,
   type Databases as Answer,
+  type FoundMessage,
+  type SignalInfo,
 } from "@/api";
 
 import { DatabaseStatus } from "./database-status";
@@ -17,6 +21,8 @@ import { DatabasesContext } from "./databases-context";
 import { useDatabases } from "./use-databases";
 
 vi.mock("@/api", () => ({
+  findMessages: vi.fn(),
+  messageDetails: vi.fn(),
   openDatabases: vi.fn(),
   pickDatabases: vi.fn(),
   removeDatabase: vi.fn(),
@@ -54,6 +60,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.resetAllMocks();
   vi.mocked(openDatabases).mockResolvedValue(answer());
+  vi.mocked(findMessages).mockResolvedValue({ total: 0, messages: [] });
 });
 
 describe("Databases", () => {
@@ -132,6 +139,113 @@ describe("Databases", () => {
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "DBC" }));
     expect(addPanel).toHaveBeenCalledWith(expect.objectContaining({ id: "databases" }));
+  });
+});
+
+const found = (index: number, name: string, other: Partial<FoundMessage> = {}): FoundMessage => ({
+  path: "C:\\dbc\\a.dbc",
+  index,
+  id: "100",
+  name,
+  length: 8,
+  signals: 2,
+  matches: [],
+  ...other,
+});
+
+const signal = (name: string, other: Partial<SignalInfo> = {}): SignalInfo => ({
+  name,
+  comment: null,
+  multiplexed: null,
+  startBit: 0,
+  length: 8,
+  byteOrder: "Intel",
+  valueType: "unsigned",
+  factor: 1,
+  offset: 0,
+  range: null,
+  unit: "",
+  labels: [],
+  decodable: true,
+  ...other,
+});
+
+describe("Messages", () => {
+  beforeEach(() => vi.mocked(openDatabases).mockResolvedValue(answer(info("a.dbc"))));
+
+  it("searches as the user types and tells which signals were found", async () => {
+    vi.mocked(findMessages).mockResolvedValue({ total: 1, messages: [found(0, "Engine")] });
+    render(<Harness />);
+    expect(await screen.findByText("Engine")).toBeInTheDocument();
+    vi.mocked(findMessages).mockResolvedValue({
+      total: 1,
+      messages: [found(3, "Gearbox", { matches: ["OutputSpeed"] })],
+    });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "speed" } });
+    expect(await screen.findByText("Signals found: OutputSpeed")).toBeInTheDocument();
+    expect(findMessages).toHaveBeenLastCalledWith("speed", 200);
+
+    vi.mocked(findMessages).mockResolvedValue({ total: 0, messages: [] });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzz" } });
+    expect(await screen.findByText(/No message or signal matches/)).toBeInTheDocument();
+  });
+
+  it("unfolds a message, then a signal, and shows one multiplexed page at a time", async () => {
+    const page = (value: number): SignalInfo["multiplexed"] => ({
+      multiplexor: 0,
+      values: [[value, value]],
+    });
+    vi.mocked(findMessages).mockResolvedValue({ total: 1, messages: [found(2, "Diagnostic")] });
+    vi.mocked(messageDetails).mockResolvedValue({
+      comment: "Sent on request",
+      transmitter: "Engine",
+      cycleTimeMs: 100,
+      j1939: false,
+      signals: [
+        signal("Page", { labels: [{ raw: "0", text: "Oil" }] }),
+        signal("Pressure", { multiplexed: page(0), unit: "bar", factor: 0.01, offset: -4 }),
+        // Physical, with texts for its special values only.
+        signal("Speed", { unit: "rpm", labels: [{ raw: "255", text: "Not available" }] }),
+        signal("Level", { multiplexed: page(0), range: [0, 100] }),
+        signal("Fuel", { multiplexed: page(1), decodable: false }),
+      ],
+    });
+    render(<Harness />);
+    fireEvent.click(await screen.findByRole("button", { name: /Diagnostic/ }));
+    expect(await screen.findByText("8 bytes · Sent by Engine · every 100 ms")).toBeInTheDocument();
+    expect(messageDetails).toHaveBeenCalledWith("C:\\dbc\\a.dbc", 2);
+    expect(screen.getByText("Sent on request")).toBeInTheDocument();
+    expect(screen.getByText("0 to 100")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Details of Fuel" })).not.toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: /^Speed/ })).toHaveTextContent("Speedrpm1 value");
+
+    // Named values wait for a click on the signal, the technical details for one on its button.
+    expect(screen.queryByText("Oil")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Page/ }));
+    expect(screen.getByText("Oil")).toBeInTheDocument();
+    expect(screen.queryByText("Intel, unsigned")).not.toBeInTheDocument();
+    const details = screen.getByRole("button", { name: "Details of Pressure" });
+    fireEvent.click(details);
+    expect(screen.getByText("Intel, unsigned")).toBeInTheDocument();
+    expect(screen.getByText("raw × 0.01 - 4")).toBeInTheDocument();
+    expect(screen.getByText("Page = 0")).toBeInTheDocument();
+    act(() => details.blur());
+    expect(screen.queryByText("Intel, unsigned")).not.toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: "0 Oil" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "1" }));
+    expect(screen.getByRole("button", { name: "Details of Fuel" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Details of Pressure" })).not.toBeInTheDocument();
+    expect(screen.getByText(/no value will be shown/)).toBeInTheDocument();
+  });
+
+  it("lists a big file by parts", async () => {
+    vi.mocked(findMessages).mockResolvedValue({ total: 500, messages: [found(0, "Engine")] });
+    render(<Harness />);
+    expect(await screen.findByText("1 of 500 messages")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await waitFor(() => expect(findMessages).toHaveBeenLastCalledWith("", 400));
   });
 });
 
